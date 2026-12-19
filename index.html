@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stata Console for VS Code</title>
+<meta name="description" content="Stata Console is a VS Code extension that runs an interactive Stata session inside the editor, with a data viewer, variables panel, stored results, and plots.">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1b1f24;
+    --muted: #57606a;
+    --line: #d8dee4;
+    --soft: #f4f6f8;
+    --accent: #1f5f8b;
+    --accent-fg: #ffffff;
+    --code-bg: #eef2f5;
+    --max: 46rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15181c;
+      --fg: #e6e8eb;
+      --muted: #9aa4ae;
+      --line: #2d333b;
+      --soft: #1c2026;
+      --accent: #5aa3d6;
+      --accent-fg: #0d1117;
+      --code-bg: #22272e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  main, footer { max-width: var(--max); margin: 0 auto; padding: 0 1.25rem; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  header.hero { padding: 3.5rem 0 1.5rem; }
+  .brand { display: flex; align-items: center; gap: 1rem; }
+  .brand img { width: 64px; height: 64px; border-radius: 14px; flex: none; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+  .lede { font-size: 1.125rem; color: var(--muted); margin: 1rem 0 1.5rem; max-width: 38rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+  .btn {
+    display: inline-block; padding: 0.55rem 1rem; border-radius: 8px;
+    border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-weight: 500;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .btn:hover { border-color: var(--accent); }
+  figure { margin: 2rem 0 0; }
+  figure img {
+    display: block; width: 100%; height: auto; border-radius: 10px;
+    border: 1px solid var(--line); background: #1e1e1e;
+  }
+  figcaption { font-size: 0.875rem; color: var(--muted); margin-top: 0.5rem; }
+  section { padding-top: 2.5rem; }
+  h2 { font-size: 1.375rem; margin: 0 0 0.75rem; letter-spacing: -0.005em; }
+  h3 { font-size: 1rem; margin: 1.25rem 0 0.25rem; }
+  p { margin: 0.5rem 0; }
+  ul, ol { padding-left: 1.25rem; margin: 0.5rem 0; }
+  li { margin: 0.35rem 0; }
+  code, kbd {
+    font: 0.875em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--code-bg); border-radius: 4px; padding: 0.1em 0.35em;
+  }
+  pre { background: var(--code-bg); border-radius: 8px; padding: 0.75rem 1rem; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 0.875rem 1rem; background: var(--soft); }
+  .card h3 { margin: 0 0 0.25rem; }
+  .card p { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.9375rem; }
+  th, td { text-align: left; padding: 0.5rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+  .note { color: var(--muted); font-size: 0.9375rem; }
+  footer { padding-top: 3rem; padding-bottom: 3rem; color: var(--muted); font-size: 0.875rem; }
+  footer p { margin: 0.25rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="brand">
+      <img src="icon.png" alt="" width="64" height="64">
+      <h1>Stata Console for VS Code</h1>
+    </div>
+    <p class="lede">An interactive Stata session inside Visual Studio Code. Run do-files and selections, and see the console, data, variables, stored results, and graphs next to your code, without switching to Stata's own window.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=rrmaximiliano.stata-console">Install from the VS Code Marketplace</a>
+      <a class="btn" href="https://open-vsx.org/extension/rrmaximiliano/stata-console">Open VSX</a>
+      <a class="btn" href="https://github.com/RRMaximiliano/stata-console">Source on GitHub</a>
+    </div>
+    <figure>
+      <img src="console.png" width="980" height="637" alt="The Stata console in VS Code: commands such as sysuse, foreach, summarize, and tab run with syntax-highlighted input and Stata's usual output tables.">
+      <figcaption>The Stata console in VS Code, with syntax-highlighted commands and Stata output.</figcaption>
+    </figure>
+  </header>
+
+  <section id="features" aria-labelledby="features-h">
+    <h2 id="features-h">What it does</h2>
+    <div class="features">
+      <div class="card"><h3>Console</h3><p>Stata's command line in a VS Code panel, with syntax highlighting that follows your light or dark theme. Errors show in red.</p></div>
+      <div class="card"><h3>Run from the editor</h3><p>Run a selection, the current line, or the whole do-file. Comments and <code>///</code> line continuations work as they do in Stata.</p></div>
+      <div class="card"><h3>Data viewer</h3><p><code>browse</code> opens a sortable, searchable table of the data, including <code>browse varlist if … in …</code>.</p></div>
+      <div class="card"><h3>Variables and dataset</h3><p>A sidebar lists every variable with its type and label, plus the file name and the numbers of observations and variables. It refreshes after each run.</p></div>
+      <div class="card"><h3>Stored results</h3><p>After an estimation or r-class command, see <code>e()</code> and <code>r()</code> scalars and macros. Click a value to copy it.</p></div>
+      <div class="card"><h3>Plots</h3><p>Every graph is captured in a side panel with back and forward history and a save option.</p></div>
+      <div class="card"><h3>Editing help</h3><p>Syntax highlighting for <code>.do</code>, <code>.ado</code>, <code>.mata</code>, and <code>.sthlp</code>, completions for 120+ commands, snippets, hover help, and an outline of do-file sections.</p></div>
+      <div class="card"><h3>Navigation and errors</h3><p>Cmd/Ctrl+Click opens files named in <code>use</code>, <code>do</code>, <code>save</code>, and similar commands, and jumps to <code>program define</code>. A failing line is underlined with Stata's error message.</p></div>
+    </div>
+  </section>
+
+  <section id="start" aria-labelledby="start-h">
+    <h2 id="start-h">Get started</h2>
+    <ol>
+      <li>Install <strong>Stata Console</strong> from the Extensions view in VS Code (search “Stata Console”), or from <a href="https://open-vsx.org/extension/rrmaximiliano/stata-console">Open VSX</a> in Positron, Cursor, or VSCodium. You can also install it from the command line:
+        <pre><code>code --install-extension rrmaximiliano.stata-console</code></pre>
+      </li>
+      <li>Open a folder that contains a <code>.do</code> file and open the file.</li>
+      <li>Select some lines and press <kbd>Cmd+Shift+D</kbd> (<kbd>Ctrl+Shift+D</kbd> on Windows and Linux). The Stata console opens and runs them. With nothing selected, the whole file runs.</li>
+      <li>Open the Stata icon in the Activity Bar to see the Data, Variables, Stored Results, and Plots panels.</li>
+    </ol>
+    <p class="note">If Stata isn't found, run <strong>Stata: Diagnose Stata Path Detection</strong> from the Command Palette, then set <code>stata.stataPath</code> (macOS, Linux) or <code>stata.installDir</code> (Windows).</p>
+
+    <h3>Requirements</h3>
+    <ul>
+      <li><strong>macOS or Linux:</strong> Stata 14 or later (MP, SE, or BE) with its console executable.</li>
+      <li><strong>Windows:</strong> Stata 17 or later and 64-bit Python 3.8 or later. No extra Python packages are needed.</li>
+      <li>VS Code 1.80 or later.</li>
+    </ul>
+  </section>
+
+  <section id="shortcuts" aria-labelledby="shortcuts-h">
+    <h2 id="shortcuts-h">Keyboard shortcuts</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">macOS</th><th scope="col">Windows and Linux</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>Cmd+Shift+D</kbd></td><td><kbd>Ctrl+Shift+D</kbd></td><td>Run the selection, or the whole do-file</td></tr>
+        <tr><td><kbd>Cmd+Enter</kbd> or <kbd>Shift+Enter</kbd></td><td><kbd>Ctrl+Enter</kbd> or <kbd>Shift+Enter</kbd></td><td>Run the current line and move to the next</td></tr>
+        <tr><td><kbd>Cmd+L</kbd></td><td><kbd>Ctrl+L</kbd></td><td>Clear the console (when it has focus)</td></tr>
+        <tr><td><kbd>Ctrl+C</kbd></td><td><kbd>Ctrl+C</kbd></td><td>Interrupt Stata</td></tr>
+        <tr><td><kbd>Cmd+Shift+O</kbd></td><td><kbd>Ctrl+Shift+O</kbd></td><td>Outline of the do-file</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="settings" aria-labelledby="settings-h">
+    <h2 id="settings-h">Main settings</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Setting</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>stata.stataPath</code></td><td>Full path to the Stata executable. Detected automatically by default.</td></tr>
+        <tr><td><code>stata.stataEdition</code></td><td>Preferred edition: MP, SE, or BE.</td></tr>
+        <tr><td><code>stata.backend</code></td><td><code>auto</code> uses PyStata on Windows and Stata's console executable on macOS and Linux.</td></tr>
+        <tr><td><code>stata.installDir</code>, <code>stata.pythonPath</code></td><td>Stata folder and Python interpreter for the PyStata backend on Windows.</td></tr>
+        <tr><td><code>stata.workingDirectory</code></td><td><code>unchanged</code> keeps Stata's working directory, as Stata's Do-file Editor does. <code>fileDirectory</code> changes to the do-file's folder before each run.</td></tr>
+        <tr><td><code>stata.browseRowLimit</code></td><td>Most rows the data viewer shows (10,000 by default).</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">The <a href="https://github.com/RRMaximiliano/stata-console#settings">full settings list</a> also covers console colors and line width.</p>
+  </section>
+
+  <section id="how" aria-labelledby="how-h">
+    <h2 id="how-h">How it works</h2>
+    <p>On macOS and Linux the extension starts Stata's console executable (for example <code>stata-mp</code>). On Windows, which has no Stata console executable, it drives Stata through PyStata, the Python integration that ships with Stata 17 and later. Your code is written to a temporary do-file and run with Stata's <code>do</code> command. After each run, a silent step reads the variables, dataset information, stored results, and any new graphs for the side panels.</p>
+    <h3>Known limitations</h3>
+    <ul>
+      <li><code>browse</code> and graphs inside a nested do-file (one called with <code>do</code> from another) are not fully captured. Only the last graph from a nested file appears.</li>
+      <li>A graph inside a loop is captured once, from the last iteration.</li>
+      <li>Runs are slower than in Stata's own window.</li>
+      <li>Windows support is newer and less tested than macOS.</li>
+    </ul>
+  </section>
+
+  <section id="privacy" aria-labelledby="privacy-h">
+    <h2 id="privacy-h">Privacy</h2>
+    <p>The extension runs Stata on your own computer. It collects no telemetry and sends no code or data over the network. The temporary do-files, CSV exports for the data viewer, and graph images stay on your machine.</p>
+  </section>
+
+  <section id="support" aria-labelledby="support-h">
+    <h2 id="support-h">Help and source code</h2>
+    <ul>
+      <li><a href="https://github.com/RRMaximiliano/stata-console#readme">Documentation (README)</a></li>
+      <li><a href="https://github.com/RRMaximiliano/stata-console/issues">Report a bug or request a feature</a>. For detection problems, include the output of <strong>Stata: Diagnose Stata Path Detection</strong>.</li>
+      <li><a href="https://github.com/RRMaximiliano/stata-console/blob/main/CHANGELOG.md">Changelog</a> and <a href="https://github.com/RRMaximiliano/stata-console/releases">releases</a></li>
+      <li><a href="https://github.com/RRMaximiliano/stata-console/tree/main/examples">Example do-files</a> that exercise each feature with Stata's built-in datasets</li>
+    </ul>
+  </section>
+</main>
+<footer>
+  <p>Stata Console is open source under the <a href="https://github.com/RRMaximiliano/stata-console/blob/main/LICENSE">MIT License</a>, published on the VS Code Marketplace by <a href="https://marketplace.visualstudio.com/publishers/rrmaximiliano">rrmaximiliano</a>.</p>
+  <p>Stata is a registered trademark of StataCorp LLC. This extension is not affiliated with or endorsed by StataCorp.</p>
+</footer>
+</body>
+</html>
