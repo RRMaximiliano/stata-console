@@ -218,7 +218,6 @@ async function createConsole(startDir?: string): Promise<StataTerminal | undefin
     const session = new StataTerminal(backend, startDir);
     stataTerminal = session;
 
-    // Graph panel + plots list
     session.onDidDetectGraph((graphPath) => {
         if (!graphPanel) {
             graphPanel = new GraphPanel(session.tempDir);
@@ -227,7 +226,6 @@ async function createConsole(startDir?: string): Promise<StataTerminal | undefin
         graphPanel.show(graphPath);
     });
 
-    // Data viewer (browse)
     session.onDidRequestBrowse(({ csvPath, totalObs }) => {
         if (!dataPanel) {
             dataPanel = new DataPanel();
@@ -235,7 +233,6 @@ async function createConsole(startDir?: string): Promise<StataTerminal | undefin
         dataPanel.show(csvPath, totalObs);
     });
 
-    // Data + Variables panels auto-update
     session.onDidUpdateVariables((meta) => {
         datasetPanel.update(meta);
         const varsPath = path.join(session.tempDir, '_vars.tsv');
@@ -252,14 +249,12 @@ async function createConsole(startDir?: string): Promise<StataTerminal | undefin
         }
     });
 
-    // Stored results auto-update
     session.onDidUpdateResults(() => {
         storedResultsPanel.refreshFromFile(
             path.join(session.tempDir, '_results.tsv')
         );
     });
 
-    // Running indicator — spinner in status bar while Stata is busy
     session.onDidChangeBusy((busy) => {
         if (busy) {
             busyStatusItem.text = '$(sync~spin) Running...';
@@ -275,7 +270,6 @@ async function createConsole(startDir?: string): Promise<StataTerminal | undefin
         }
     });
 
-    // Diagnostics from Stata errors
     session.onDidDetectError((event) => {
         void applyStataDiagnostic(event);
     });
@@ -372,7 +366,6 @@ export function activate(context: vscode.ExtensionContext) {
     outputChannel = vscode.window.createOutputChannel('Stata Console');
     context.subscriptions.push(outputChannel);
 
-    // Status bar
     statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
     statusBarItem.text = '$(terminal) Stata (inactive)';
     statusBarItem.command = 'stata.openConsole';
@@ -380,20 +373,17 @@ export function activate(context: vscode.ExtensionContext) {
     statusBarItem.show();
     context.subscriptions.push(statusBarItem);
 
-    // Busy/running indicator in status bar
     busyStatusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
     busyStatusItem.text = '$(sync~spin) Running...';
     busyStatusItem.tooltip = 'Stata is executing code';
     context.subscriptions.push(busyStatusItem);
 
-    // Diagnostics collection for Stata errors
     diagnosticCollection = vscode.languages.createDiagnosticCollection('stata');
     context.subscriptions.push(diagnosticCollection);
 
     // Scope console keybindings (e.g. Clear Console) to the Stata terminal only
     context.subscriptions.push(vscode.window.onDidChangeActiveTerminal(updateStataTerminalFocus));
 
-    // Sidebar panels
     datasetPanel = new DatasetPanel();
     variablesPanel = new VariablesPanel();
     storedResultsPanel = new StoredResultsPanel();
@@ -450,7 +440,6 @@ export function activate(context: vscode.ExtensionContext) {
             diagnosticCollection.clear();
 
             if (editor.selection.isEmpty) {
-                // No selection — run current line and advance cursor
                 const lineNum = editor.selection.active.line;
                 const code = editor.document.lineAt(lineNum).text;
 
@@ -460,12 +449,10 @@ export function activate(context: vscode.ExtensionContext) {
                 editor.selection = new vscode.Selection(pos, pos);
                 editor.revealRange(new vscode.Range(pos, pos));
 
-                // Only send non-empty, non-comment lines to Stata
                 const trimmed = code.trim();
                 if (trimmed === '' || trimmed.startsWith('*') || trimmed.startsWith('//')) { return; }
                 runCode(editor, code, lineTarget(editor, lineNum));
             } else {
-                // Has selection — run it
                 runCode(editor, editor.document.getText(editor.selection), selectionTarget(editor));
             }
         })
@@ -534,7 +521,6 @@ export function activate(context: vscode.ExtensionContext) {
         })
     );
 
-    // Restart Stata
     context.subscriptions.push(
         vscode.commands.registerCommand('stata.restartStata', async () => {
             if (consoleStarting) {
@@ -549,7 +535,6 @@ export function activate(context: vscode.ExtensionContext) {
         })
     );
 
-    // Auto-completion and hover help for Stata commands
     context.subscriptions.push(
         vscode.languages.registerCompletionItemProvider(
             { language: 'stata' },
@@ -574,7 +559,6 @@ export function activate(context: vscode.ExtensionContext) {
         ),
     );
 
-    // SMCL help file viewer
     registerSthlpViewer(context);
 }
 

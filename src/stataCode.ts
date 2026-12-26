@@ -153,16 +153,6 @@ export function rewriteCode(code: string, o: RewriteOptions): RewriteResult {
 }
 
 /**
- * Do-file behind the Data Viewer. Called as
- * `quietly run "<helper>" <rowLimit> <baseName> \`"[varlist] [if] [in] [, nolabel]"'`
- * (the browse arguments travel as one quoted string with commas replaced by a
- * token, because `run` would otherwise take a comma as the start of its own
- * options; use `browseArgs` to build it).
- * Exports at most `rowLimit` matching observations to `<dir>/<baseName>.csv`
- * and the true number of matching observations to `<baseName>.count`, without
- * changing the data, the sort order, or r().
- */
-/**
  * Do-file run after each graph command as `quietly run "<helper>" "<png>" <captured> <width>`.
  * Exports the graph without changing `_rc`, and skips the export when a
  * `capture`d graph command failed (the graph in memory would be a stale one).
@@ -178,6 +168,16 @@ export function buildGraphExportHelper(): string {
     ].join('\n') + '\n';
 }
 
+/**
+ * Do-file behind the Data Viewer. Called as
+ * `quietly run "<helper>" <rowLimit> <baseName> \`"[varlist] [if] [in] [, nolabel]"'`
+ * (the browse arguments travel as one quoted string with commas replaced by a
+ * token, because `run` would otherwise take a comma as the start of its own
+ * options; use `browseArgs` to build it).
+ * Exports at most `rowLimit` matching observations to `<dir>/<baseName>.csv`
+ * and the true number of matching observations to `<baseName>.count`, without
+ * changing the data, the sort order, or r().
+ */
 export function buildBrowseHelper(dir: string): string {
     const out = (ext: string) => '`"' + stataPathText(dir) + "/`_vsc_base'" + ext + '"\'';
     return [

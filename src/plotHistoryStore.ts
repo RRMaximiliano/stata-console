@@ -32,7 +32,7 @@ export function isValidPlotBuffer(buffer: Buffer): boolean {
         return false;
     }
     if (buffer.subarray(0, 8).equals(PNG_MAGIC)) {
-        // PNG ends with 12-byte IEND chunk (occasionally followed by trailing whitespace/zeros is not valid PNG)
+        // A complete PNG ends with the 12-byte IEND chunk.
         const tail = buffer.subarray(buffer.length - 12);
         return tail.equals(PNG_IEND);
     }
