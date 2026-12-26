@@ -22,13 +22,8 @@ function isValidWebviewMessage(msg: unknown): msg is { type: string } {
 
 export class DataPanel {
     private panel: vscode.WebviewPanel | undefined;
-    private readonly _tempDir: string;
     private latestPayload: DataViewerPayload = { type: 'empty' };
     private webviewReady = false;
-
-    constructor(tempDir: string) {
-        this._tempDir = tempDir;
-    }
 
     show(csvPath: string, totalObs?: number): void {
         const payload = this.buildPayload(csvPath, totalObs);

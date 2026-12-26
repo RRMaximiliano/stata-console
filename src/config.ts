@@ -66,28 +66,8 @@ function createResolverEnvironment(): ResolverEnvironment {
     };
 }
 
-export type { StataPathDiagnostics };
-
 export function getStataPathHelp(): string {
     return getResolverHelp(os.platform());
-}
-
-export function getStataPath(): string | undefined {
-    const config = vscode.workspace.getConfiguration('stata');
-    const edition = config.get<string>('stataEdition', 'MP');
-    const userPath = config.get<string>('stataPath', '');
-    const env = createResolverEnvironment();
-
-    if (userPath.trim() !== '') {
-        const resolvedUserPath = resolveConfiguredPath(userPath, edition, env);
-        if (resolvedUserPath) {
-            return resolvedUserPath;
-        }
-        vscode.window.showErrorMessage(`Configured Stata path is not a valid executable: ${userPath}`);
-        return undefined;
-    }
-
-    return resolveStataPath('', edition, env);
 }
 
 export function getStataPathDiagnostics(): StataPathDiagnostics {

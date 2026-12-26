@@ -4,7 +4,6 @@ import { PlotHistoryStore, sharedPlotHistoryStore } from './plotHistoryStore';
 
 export interface PlotEntry {
     index: number;
-    id: number;
     path: string;
     label: string;
     timestamp: Date;
@@ -23,10 +22,6 @@ export class PlotsListPanel implements vscode.TreeDataProvider<PlotEntry> {
         this.unsubscribeStore = this.store.onChange(() => {
             this._onDidChangeTreeData.fire();
         });
-    }
-
-    addPlot(plotPath: string): void {
-        this.store.ingestFromPlotsList(plotPath);
     }
 
     deletePlot(index: number): void {
@@ -64,7 +59,6 @@ export class PlotsListPanel implements vscode.TreeDataProvider<PlotEntry> {
         const activeIdx = this.store.getCurrentIndex();
         const entries: PlotEntry[] = plots.map((record, idx) => ({
             index: idx,
-            id: record.id,
             path: record.historyPath,
             label: `Plot ${idx + 1}`,
             timestamp: record.timestamp,
@@ -75,7 +69,6 @@ export class PlotsListPanel implements vscode.TreeDataProvider<PlotEntry> {
 
     clear(): void {
         this.store.clear();
-        this._onDidChangeTreeData.fire();
     }
 
     dispose(): void {

@@ -230,7 +230,7 @@ async function createConsole(startDir?: string): Promise<StataTerminal | undefin
     // Data viewer (browse)
     session.onDidRequestBrowse(({ csvPath, totalObs }) => {
         if (!dataPanel) {
-            dataPanel = new DataPanel(session.tempDir);
+            dataPanel = new DataPanel();
         }
         dataPanel.show(csvPath, totalObs);
     });

@@ -35,8 +35,6 @@ const WIN_DRIVE_RE = /^[A-Za-z]:[/\\]/;
 
 interface ParseState {
     inSynoptset: boolean;
-    synoptsetWidth: number;
-    inP2col: boolean;
     openBlock: 'p' | 'synopt' | 'p2col' | null;
     tocEntries: { label: string; anchor: string }[];
     alsoSeeEntries: { text: string; topic: string }[];
@@ -46,7 +44,6 @@ interface ParseState {
 export interface SmclDirective {
     name: string;
     arg: string;
-    arg2: string;
     hasColonAfterName: boolean;
     fullLength: number;
 }
@@ -157,11 +154,11 @@ export function parseDirective(text: string, pos: number): SmclDirective | null 
     const fullLength = closePos - pos + 1;
 
     if (inner === '...') {
-        return { name: '...', arg: '', arg2: '', hasColonAfterName: false, fullLength };
+        return { name: '...', arg: '', hasColonAfterName: false, fullLength };
     }
 
     if (inner.startsWith('*')) {
-        return { name: '*', arg: '', arg2: '', hasColonAfterName: false, fullLength };
+        return { name: '*', arg: '', hasColonAfterName: false, fullLength };
     }
 
     // Skip leading whitespace before directive name
@@ -185,7 +182,7 @@ export function parseDirective(text: string, pos: number): SmclDirective | null 
 
     const name = inner.substring(nameStart, idx).trim();
     if (!name) {
-        return { name: '', arg: inner, arg2: '', hasColonAfterName: false, fullLength };
+        return { name: '', arg: inner, hasColonAfterName: false, fullLength };
     }
 
     // Skip spaces/tabs between directive name and potential colon (e.g. `{synopt :{opt ...}}`)
@@ -196,46 +193,11 @@ export function parseDirective(text: string, pos: number): SmclDirective | null 
 
     if (afterName < inner.length && inner[afterName] === ':') {
         const arg = inner.substring(afterName + 1);
-        return { name, arg, arg2: '', hasColonAfterName: true, fullLength };
+        return { name, arg, hasColonAfterName: true, fullLength };
     }
 
     // Space-separated arguments after directive name
-    const rest = inner.substring(afterName);
-    if (!rest) {
-        return { name, arg: '', arg2: '', hasColonAfterName: false, fullLength };
-    }
-
-    // Split rest at first top-level space (respecting quotes and braces) for arg / arg2 compatibility
-    let splitSpace = -1;
-    let inQuotes = false;
-    let braceDepth = 0;
-    for (let i = 0; i < rest.length; i++) {
-        const ch = rest[i];
-        if (ch === '"' && braceDepth === 0) {
-            inQuotes = !inQuotes;
-        } else if (!inQuotes) {
-            if (ch === '{') {
-                braceDepth++;
-            } else if (ch === '}') {
-                braceDepth = Math.max(0, braceDepth - 1);
-            } else if ((ch === ' ' || ch === '\t') && braceDepth === 0) {
-                splitSpace = i;
-                break;
-            }
-        }
-    }
-
-    if (splitSpace >= 0) {
-        return {
-            name,
-            arg: rest,
-            arg2: rest.substring(splitSpace + 1).trim(),
-            hasColonAfterName: false,
-            fullLength,
-        };
-    }
-
-    return { name, arg: rest, arg2: '', hasColonAfterName: false, fullLength };
+    return { name, arg: inner.substring(afterName), hasColonAfterName: false, fullLength };
 }
 
 function closeOpenBlock(state: ParseState): string {
@@ -694,7 +656,6 @@ function renderDirective(d: SmclDirective, state: ParseState, currentFilePath?: 
         case 'synoptset': {
             const prefix = closeOpenBlock(state);
             state.inSynoptset = true;
-            state.synoptsetWidth = parseInt(d.arg, 10) || 20;
             return `${prefix}<table class="smcl-synopt-table">`;
         }
 
@@ -722,10 +683,7 @@ function renderDirective(d: SmclDirective, state: ParseState, currentFilePath?: 
         }
 
         case 'p2colset':
-            state.inP2col = true;
-            return closeOpenBlock(state);
         case 'p2colreset':
-            state.inP2col = false;
             return closeOpenBlock(state);
         case 'p2col': {
             const prefix = closeOpenBlock(state);
@@ -1006,8 +964,6 @@ function splitSmclLogicalLines(text: string): string[] {
 export function smclToHtml(smclText: string, fileName: string, options: SmclRenderOptions = {}): string {
     const state: ParseState = {
         inSynoptset: false,
-        synoptsetWidth: 20,
-        inP2col: false,
         openBlock: null,
         tocEntries: [],
         alsoSeeEntries: [],
@@ -1198,8 +1154,6 @@ function getStyles(): string {
     --link-hover: var(--vscode-textLink-activeForeground, #74c0fc);
     --code-bg: var(--vscode-textCodeBlock-background, #2a2a2a);
     --code-fg: var(--vscode-textPreformat-foreground, #d4d4d4);
-    --badge-bg: var(--vscode-badge-background, #4d4d4d);
-    --badge-fg: var(--vscode-badge-foreground, #ffffff);
     --heading-fg: var(--vscode-editor-foreground, #cccccc);
     --table-border: var(--vscode-contrastBorder, var(--vscode-panel-border, #333333));
     --table-header-bg: var(--vscode-editorWidget-background, #252526);

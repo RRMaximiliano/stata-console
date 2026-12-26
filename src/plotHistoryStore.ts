@@ -14,7 +14,6 @@ export type IngestStatus = 'added' | 'duplicate' | 'invalid';
 export interface IngestResult {
     status: IngestStatus;
     index: number;
-    record?: PlotRecord;
 }
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -50,14 +49,9 @@ export class PlotHistoryStore {
     private plotCounter = 0;
     private tempDir = '';
     private listeners = new Set<() => void>();
-    private lastGraphPanelSource: string | null = null;
 
     setTempDir(tempDir: string): void {
         this.tempDir = tempDir;
-    }
-
-    getTempDir(): string {
-        return this.tempDir;
     }
 
     getPlots(): readonly PlotRecord[] {
@@ -97,34 +91,6 @@ export class PlotHistoryStore {
         if (tempDir) {
             this.tempDir = tempDir;
         }
-        const resolved = sourcePath ? path.resolve(sourcePath) : null;
-        this.lastGraphPanelSource = resolved;
-        if (resolved) {
-            queueMicrotask(() => {
-                if (this.lastGraphPanelSource === resolved) {
-                    this.lastGraphPanelSource = null;
-                }
-            });
-        }
-        return this.ingestInternal(sourcePath, this.tempDir);
-    }
-
-    /**
-     * Called by PlotsListPanel.addPlot().
-     * In `extension.ts`, `graphPanel.show(p)` is immediately followed by `plotsListPanel.addPlot(p)`.
-     * If `ingestFromGraphPanel` already processed `p`, consume that marker without double-adding;
-     * otherwise ingest directly so `PlotsListPanel` also works standalone.
-     */
-    ingestFromPlotsList(sourcePath: string): IngestResult {
-        const resolved = sourcePath ? path.resolve(sourcePath) : '';
-        if (resolved && this.lastGraphPanelSource === resolved) {
-            this.lastGraphPanelSource = null;
-            return {
-                status: 'duplicate',
-                index: this.currentIndex,
-                record: this.getCurrentPlot(),
-            };
-        }
         return this.ingestInternal(sourcePath, this.tempDir);
     }
 
@@ -147,11 +113,7 @@ export class PlotHistoryStore {
         const hash = computeContentHash(buffer);
         const lastPlot = this.plots.length > 0 ? this.plots[this.plots.length - 1] : undefined;
         if (lastPlot && lastPlot.hash === hash && fs.existsSync(lastPlot.historyPath)) {
-            return {
-                status: 'duplicate',
-                index: this.plots.length - 1,
-                record: lastPlot,
-            };
+            return { status: 'duplicate', index: this.plots.length - 1 };
         }
 
         const id = ++this.plotCounter;
@@ -175,11 +137,7 @@ export class PlotHistoryStore {
         this.plots.push(record);
         this.currentIndex = this.plots.length - 1;
         this.emitChange();
-        return {
-            status: 'added',
-            index: this.currentIndex,
-            record,
-        };
+        return { status: 'added', index: this.currentIndex };
     }
 
     setCurrentIndex(index: number): PlotRecord | undefined {
@@ -246,7 +204,6 @@ export class PlotHistoryStore {
         this.plots = [];
         this.currentIndex = -1;
         this.plotCounter = 0;
-        this.lastGraphPanelSource = null;
         if (hadPlots) {
             this.emitChange();
         }

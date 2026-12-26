@@ -12,8 +12,6 @@ import {
     smclToHtml,
 } from './smclParser';
 
-export { smclToHtml };
-
 let currentPanel: vscode.WebviewPanel | undefined;
 let currentPreviewFilePath = '';
 
