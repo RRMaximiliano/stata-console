@@ -14,8 +14,6 @@ export type VariableSortMode = 'order' | 'name' | 'type';
 export type StoredResultCategory = 'e_scalars' | 'e_macros' | 'r_scalars' | 'r_macros';
 
 export interface StoredResultItem {
-    type: 'e' | 'em' | 'r' | 'rm';
-    category: StoredResultCategory;
     name: string;
     accessor: string;
     value: string;
@@ -29,6 +27,14 @@ export interface StoredResultGroup {
     icon: string;
     items: StoredResultItem[];
 }
+
+/** One entry per `_results.tsv` type, in display order. */
+const RESULT_GROUPS: readonly { type: string; id: StoredResultCategory; label: string; icon: string; prefix: 'e' | 'r'; isScalar: boolean }[] = [
+    { type: 'e', id: 'e_scalars', label: 'e() Scalars', icon: 'symbol-number', prefix: 'e', isScalar: true },
+    { type: 'em', id: 'e_macros', label: 'e() Macros', icon: 'symbol-string', prefix: 'e', isScalar: false },
+    { type: 'r', id: 'r_scalars', label: 'r() Scalars', icon: 'symbol-number', prefix: 'r', isScalar: true },
+    { type: 'rm', id: 'r_macros', label: 'r() Macros', icon: 'symbol-string', prefix: 'r', isScalar: false },
+];
 
 export interface TsvParseOptions {
     /**
@@ -207,94 +213,29 @@ export function parseResultsTsv(content: string, options?: TsvParseOptions): Sto
         return [];
     }
 
-    const buckets: Record<StoredResultCategory, StoredResultItem[]> = {
-        e_scalars: [],
-        e_macros: [],
-        r_scalars: [],
-        r_macros: [],
-    };
-
+    const groups: StoredResultGroup[] = RESULT_GROUPS.map(({ id, label, icon }) => ({ id, label, icon, items: [] }));
     for (let i = 1; i < lines.length; i++) {
-        const line = lines[i];
-        if (!line) {
-            continue;
-        }
-        const parts = line.split('\t');
-        // Must have at least 3 tab-separated columns (type, name, value) to not be truncated mid-key
+        const parts = lines[i].split('\t');
+        // Fewer than 3 columns (type, name, value) is a line cut off mid-write.
         if (parts.length < 3) {
             continue;
         }
-        const rawType = (parts[0] || '').trim();
-        const name = (parts[1] || '').trim();
-        const value = parts.slice(2).join('\t').trim();
-
-        if (!name) {
+        const g = RESULT_GROUPS.findIndex((def) => def.type === parts[0].trim());
+        const name = parts[1].trim();
+        if (g < 0 || !name) {
             continue;
         }
-
-        if (rawType === 'e') {
-            buckets.e_scalars.push({
-                type: 'e',
-                category: 'e_scalars',
-                name,
-                accessor: `e(${name})`,
-                value,
-                formattedValue: formatStoredResultValue(value, true),
-                isScalar: true,
-            });
-        } else if (rawType === 'em') {
-            buckets.e_macros.push({
-                type: 'em',
-                category: 'e_macros',
-                name,
-                accessor: `e(${name})`,
-                value,
-                formattedValue: formatStoredResultValue(value, false),
-                isScalar: false,
-            });
-        } else if (rawType === 'r') {
-            buckets.r_scalars.push({
-                type: 'r',
-                category: 'r_scalars',
-                name,
-                accessor: `r(${name})`,
-                value,
-                formattedValue: formatStoredResultValue(value, true),
-                isScalar: true,
-            });
-        } else if (rawType === 'rm') {
-            buckets.r_macros.push({
-                type: 'rm',
-                category: 'r_macros',
-                name,
-                accessor: `r(${name})`,
-                value,
-                formattedValue: formatStoredResultValue(value, false),
-                isScalar: false,
-            });
-        }
+        const { prefix, isScalar } = RESULT_GROUPS[g];
+        const value = parts.slice(2).join('\t').trim();
+        groups[g].items.push({
+            name,
+            accessor: `${prefix}(${name})`,
+            value,
+            formattedValue: formatStoredResultValue(value, isScalar),
+            isScalar,
+        });
     }
-
-    const definitions: { id: StoredResultCategory; label: string; icon: string }[] = [
-        { id: 'e_scalars', label: 'e() Scalars', icon: 'symbol-number' },
-        { id: 'e_macros', label: 'e() Macros', icon: 'symbol-string' },
-        { id: 'r_scalars', label: 'r() Scalars', icon: 'symbol-number' },
-        { id: 'r_macros', label: 'r() Macros', icon: 'symbol-string' },
-    ];
-
-    const groups: StoredResultGroup[] = [];
-    for (const def of definitions) {
-        if (buckets[def.id].length > 0) {
-            groups.push({
-                id: def.id,
-                label: def.label,
-                icon: def.icon,
-                items: buckets[def.id],
-            });
-        }
-    }
-
-    return groups;
+    return groups.filter((group) => group.items.length > 0);
 }
 
 /**
