@@ -37,7 +37,8 @@ the batch's `done` record follows all its output, including returned errors.
 Diagnostic Python stderr is forwarded separately.
 
 `stop` discards queued work, breaks an active command, runs `exit, clear`, and
-exits. The TypeScript backend kills the worker if shutdown exceeds two seconds.
+exits. Closing the Stata console sends `stop`; the TypeScript backend kills the
+worker if shutdown exceeds two seconds.
 EOF without `stop` drains queued requests and then exits gracefully.
 
 Run the optional real-Stata test after compiling:

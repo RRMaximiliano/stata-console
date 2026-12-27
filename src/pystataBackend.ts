@@ -98,7 +98,6 @@ export class PyStataBackend extends BaseBackend {
     private ready = false;
     private stopping = false;
     private startupFailed = false;
-    private disposed = false;
     private pending: { type: 'run'; id: number; commands: string[] }[] = [];
     private stopTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -158,13 +157,13 @@ export class PyStataBackend extends BaseBackend {
         });
         // close follows stdout/stderr draining; exit can precede the final done.
         proc.on('close', (code) => {
+            clearTimeout(this.stopTimer);
+            this.stopTimer = undefined;
+            this.process = null;
             if (this.disposed) {
                 return;
             }
             parser.finish();
-            clearTimeout(this.stopTimer);
-            this.stopTimer = undefined;
-            this.process = null;
             this.pending = [];
             if (!this.ready && !this.startupFailed && !this.stopping) {
                 this.fire('error', new Error(`Python exited before PyStata became ready (code ${code}). Check the Stata Console output and stata.pythonPath/installDir settings.`));
@@ -234,9 +233,10 @@ export class PyStataBackend extends BaseBackend {
     }
 
     isRunning(): boolean {
-        return this.process !== null;
+        return this.process !== null && !this.disposed;
     }
 
+    /** Ask the bridge to stop (Stata runs `exit, clear`); kill it if it has not exited after two seconds. */
     stop(): void {
         const proc = this.process;
         if (!proc || this.stopping) {
@@ -254,12 +254,13 @@ export class PyStataBackend extends BaseBackend {
     }
 
     dispose(): void {
+        if (this.disposed) {
+            return;
+        }
         this.disposed = true;
+        this.stop();
         this.stopping = true;
         this.pending = [];
-        clearTimeout(this.stopTimer);
-        this.process?.kill('SIGKILL');
-        this.process = null;
         this.removeAllListeners();
     }
 }

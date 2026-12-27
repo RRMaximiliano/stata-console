@@ -142,33 +142,35 @@ export class ConsoleBackend extends BaseBackend {
     }
 
     isRunning(): boolean {
-        return this.process !== null;
+        return this.process !== null && !this.disposed;
     }
 
+    /** Ask Stata to `exit, clear`; kill it if it has not exited after two seconds. */
     stop(): void {
-        if (!this.process) {
+        const proc = this.process;
+        if (!proc) {
             return;
         }
-        if (this.process.stdin?.writable) {
-            this.process.stdin.write('exit, clear\n');
+        if (proc.stdin?.writable) {
+            proc.stdin.write('exit, clear\n');
         }
-        const proc = this.process;
         setTimeout(() => {
             if (this.process === proc) {
-                proc.kill('SIGTERM');
+                proc.kill('SIGKILL');
             }
-        }, 2000);
+        }, 2000).unref();
     }
 
     dispose(): void {
+        if (this.disposed) {
+            return;
+        }
+        this.disposed = true;
         if (this.partialTimer) {
             clearTimeout(this.partialTimer);
             this.partialTimer = null;
         }
-        if (this.process) {
-            this.process.kill('SIGKILL');
-            this.process = null;
-        }
+        this.stop();
         this.removeAllListeners();
     }
 }
