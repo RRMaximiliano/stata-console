@@ -63,3 +63,28 @@ test('events after dispose reach no one, and a late process error does not throw
     assert.deepEqual(events, []);
     backend.dispose(); // a second dispose is harmless
 });
+
+test('dispose kills a Stata that is still running commands, so queued commands never run', async () => {
+    const busy = fakeConsole();
+    busy.backend.execute(['bootstrap, reps(1000): regress price mpg']);
+    busy.backend.dispose();
+    assert.deepEqual(busy.kills, ['SIGKILL']);
+    assert.ok(!busy.input.join('').includes('exit, clear'));
+
+    const idle = fakeConsole();
+    idle.backend.execute(['display 1']);
+    idle.proc.stdout.write('__VSC_DONE__ 1\n');
+    await new Promise(setImmediate);
+    idle.backend.dispose();
+    assert.deepEqual(idle.kills, []);
+    assert.equal(idle.input.at(-1), 'exit, clear\n');
+});
+
+test('a Stata asked to exit is killed if the extension host exits first', () => {
+    const before = process.listenerCount('exit');
+    const { backend, proc } = fakeConsole();
+    backend.dispose();
+    assert.equal(process.listenerCount('exit'), before + 1);
+    proc.emit('exit', 0);
+    assert.equal(process.listenerCount('exit'), before);
+});

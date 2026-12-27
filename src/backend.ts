@@ -1,3 +1,4 @@
+import { type ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
 
 /**
@@ -85,6 +86,13 @@ export abstract class BaseBackend extends EventEmitter implements StataBackend {
             this.emit(event, ...args);
         }
     }
+}
+
+/** Kill `proc` if the extension host exits first, so closing VS Code leaves no Stata running. */
+export function killOnHostExit(proc: ChildProcess): void {
+    const kill = () => { proc.kill('SIGKILL'); };
+    process.once('exit', kill);
+    proc.once('exit', () => process.removeListener('exit', kill));
 }
 
 /**

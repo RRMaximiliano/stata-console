@@ -227,7 +227,9 @@ function selectStata(config: vscode.WorkspaceConfiguration, env: ResolverEnviron
     const userPath = config.get<string>('stataPath', '').trim();
     const edition = config.get<string>('stataEdition', 'MP');
     const configuredDir = config.get<string>('installDir', '').trim();
-    const stataPath = userPath ? resolveConfiguredPath(userPath, edition, env)
+    // Windows Stata has no console mode, so the console backend has no Stata to start there.
+    const stataPath = backend === 'console' && env.platform === 'win32' ? undefined
+        : userPath ? resolveConfiguredPath(userPath, edition, env)
         : backend === 'pystata' && configuredDir ? resolveConfiguredPath(expandUserPath(configuredDir, env.homeDir), edition, env)
         : backend === 'pystata' ? findPyStataCapable(edition, env) ?? resolveStataPath(edition, env)
         : resolveStataPath(edition, env);
