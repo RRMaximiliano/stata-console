@@ -463,10 +463,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('stata.plotPrev', () => { graphPanel?.prev(); }),
         vscode.commands.registerCommand('stata.plotNext', () => { graphPanel?.next(); }),
         vscode.commands.registerCommand('stata.plotSave', () => { graphPanel?.save(); }),
-        vscode.commands.registerCommand('stata.plotClear', () => {
-            graphPanel?.clearAll();
-            plotsListPanel.clear();
-        }),
+        // Clears the shared plot store; the graph panel follows it.
+        vscode.commands.registerCommand('stata.plotClear', () => { plotsListPanel.clear(); }),
         vscode.commands.registerCommand('stata.deletePlot', (entry?: { index: number }) => {
             if (entry && entry.index >= 0) {
                 plotsListPanel.deletePlot(entry.index);
