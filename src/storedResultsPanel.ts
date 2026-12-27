@@ -1,6 +1,5 @@
 import * as vscode from 'vscode';
-import * as fs from 'fs';
-import { type StoredResultItem, parseResultsTsv } from './sidebarUtils';
+import { type StoredResultItem, parseResultsTsv, TsvFileLoader } from './sidebarUtils';
 
 type TreeNode = ResultSection | ResultEntry;
 
@@ -16,29 +15,16 @@ class ResultEntry {
     constructor(public readonly item: StoredResultItem) {}
 }
 
-const COPY_RESULT_CMD = 'stata._copyStoredResultValue';
-let copyCommandRegistered = false;
+/** Registered in activate with copyStoredResultValue. */
+export const COPY_RESULT_CMD = 'stata._copyStoredResultValue';
 
-function ensureCopyResultCommand(): void {
-    if (copyCommandRegistered) {
+export async function copyStoredResultValue(payload?: { accessor?: unknown; value?: unknown }): Promise<void> {
+    if (!payload || typeof payload.value !== 'string') {
         return;
     }
-    copyCommandRegistered = true;
-    try {
-        vscode.commands.registerCommand(
-            COPY_RESULT_CMD,
-            async (payload?: { accessor?: unknown; value?: unknown }) => {
-                if (!payload || typeof payload.value !== 'string') {
-                    return;
-                }
-                await vscode.env.clipboard.writeText(payload.value);
-                const label = typeof payload.accessor === 'string' ? payload.accessor : 'value';
-                vscode.window.setStatusBarMessage(`Copied ${label} to clipboard`, 2500);
-            },
-        );
-    } catch {
-        // Command may already exist
-    }
+    await vscode.env.clipboard.writeText(payload.value);
+    const label = typeof payload.accessor === 'string' ? payload.accessor : 'value';
+    vscode.window.setStatusBarMessage(`Copied ${label} to clipboard`, 2500);
 }
 
 export class StoredResultsPanel implements vscode.TreeDataProvider<TreeNode> {
@@ -46,64 +32,17 @@ export class StoredResultsPanel implements vscode.TreeDataProvider<TreeNode> {
     readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
 
     private sections: ResultSection[] = [];
-    private retryTimer: ReturnType<typeof setTimeout> | null = null;
-
-    constructor() {
-        ensureCopyResultCommand();
-    }
+    private readonly loader = new TsvFileLoader(parseResultsTsv, [], (groups) => {
+        if (groups) {
+            this.sections = groups.map(
+                (g) => new ResultSection(g.label, g.icon, g.items.map((item) => new ResultEntry(item))),
+            );
+        }
+        this._onDidChangeTreeData.fire();
+    });
 
     refreshFromFile(resultsPath: string): void {
-        if (this.retryTimer) {
-            clearTimeout(this.retryTimer);
-            this.retryTimer = null;
-        }
-        this.loadFromFile(resultsPath, true);
-    }
-
-    private loadFromFile(resultsPath: string, allowRetry: boolean): void {
-        if (!resultsPath) {
-            this.sections = [];
-            this._onDidChangeTreeData.fire();
-            return;
-        }
-
-        let raw: string;
-        try {
-            if (!fs.existsSync(resultsPath)) {
-                this.sections = [];
-                this._onDidChangeTreeData.fire();
-                return;
-            }
-            raw = fs.readFileSync(resultsPath, 'utf-8');
-        } catch {
-            // File may be mid-write or temporarily locked on Windows
-            if (allowRetry) {
-                this.scheduleRetry(resultsPath);
-            }
-            this._onDidChangeTreeData.fire();
-            return;
-        }
-
-        const isUnterminated = raw.length > 0 && !raw.endsWith('\n') && !raw.endsWith('\r');
-        const groups = parseResultsTsv(raw, { dropUnterminatedLastLine: isUnterminated });
-        this.sections = groups.map(
-            (g) => new ResultSection(g.label, g.icon, g.items.map((item) => new ResultEntry(item))),
-        );
-        this._onDidChangeTreeData.fire();
-
-        if (isUnterminated && allowRetry) {
-            this.scheduleRetry(resultsPath);
-        }
-    }
-
-    private scheduleRetry(resultsPath: string): void {
-        if (this.retryTimer) {
-            clearTimeout(this.retryTimer);
-        }
-        this.retryTimer = setTimeout(() => {
-            this.retryTimer = null;
-            this.loadFromFile(resultsPath, false);
-        }, 75);
+        this.loader.load(resultsPath);
     }
 
     getTreeItem(element: TreeNode): vscode.TreeItem {
@@ -142,10 +81,7 @@ export class StoredResultsPanel implements vscode.TreeDataProvider<TreeNode> {
     }
 
     dispose(): void {
-        if (this.retryTimer) {
-            clearTimeout(this.retryTimer);
-            this.retryTimer = null;
-        }
+        this.loader.dispose();
         this._onDidChangeTreeData.dispose();
     }
 }

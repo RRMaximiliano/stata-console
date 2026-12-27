@@ -1,5 +1,4 @@
 import * as vscode from 'vscode';
-import * as fs from 'fs';
 import { escapeMarkdown } from './htmlUtils';
 import {
     type StataVariableInfo,
@@ -7,6 +6,7 @@ import {
     classifyVariableKind,
     filterAndSortVariables,
     parseVarsTsv,
+    TsvFileLoader,
 } from './sidebarUtils';
 
 class VariablesControlNode {
@@ -15,23 +15,8 @@ class VariablesControlNode {
 
 type VariablesTreeNode = StataVariableInfo | VariablesControlNode;
 
-const FILTER_SORT_CMD = 'stata._variablesFilterSort';
-let activeVariablesPanel: VariablesPanel | undefined;
-let commandRegistered = false;
-
-function ensureFilterSortCommand(): void {
-    if (commandRegistered) {
-        return;
-    }
-    commandRegistered = true;
-    try {
-        vscode.commands.registerCommand(FILTER_SORT_CMD, async () => {
-            await activeVariablesPanel?.promptFilterOrSort();
-        });
-    } catch {
-        // Command may already exist in rare reload scenarios
-    }
-}
+/** Registered in activate; runs promptFilterOrSort. */
+export const FILTER_SORT_CMD = 'stata._variablesFilterSort';
 
 function isControlNode(node: VariablesTreeNode): node is VariablesControlNode {
     return (node as VariablesControlNode).kind === 'control';
@@ -44,14 +29,11 @@ export class VariablesPanel implements vscode.TreeDataProvider<VariablesTreeNode
     private variables: StataVariableInfo[] = [];
     private filterQuery = '';
     private sortMode: VariableSortMode = 'order';
-    private retryTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly controlNode = new VariablesControlNode();
-
-    constructor() {
-        // eslint-disable-next-line @typescript-eslint/no-this-alias
-        activeVariablesPanel = this;
-        ensureFilterSortCommand();
-    }
+    private readonly loader = new TsvFileLoader(parseVarsTsv, [], (variables) => {
+        if (variables) { this.variables = variables; }
+        this._onDidChangeTreeData.fire();
+    });
 
     /** The dataset's variable names in dataset order, for completion. */
     get variableNames(): string[] {
@@ -59,54 +41,7 @@ export class VariablesPanel implements vscode.TreeDataProvider<VariablesTreeNode
     }
 
     refreshFromFile(varsPath: string): void {
-        if (this.retryTimer) {
-            clearTimeout(this.retryTimer);
-            this.retryTimer = null;
-        }
-        this.loadFromFile(varsPath, true);
-    }
-
-    private loadFromFile(varsPath: string, allowRetry: boolean): void {
-        if (!varsPath) {
-            this.variables = [];
-            this._onDidChangeTreeData.fire();
-            return;
-        }
-
-        let raw: string;
-        try {
-            if (!fs.existsSync(varsPath)) {
-                this.variables = [];
-                this._onDidChangeTreeData.fire();
-                return;
-            }
-            raw = fs.readFileSync(varsPath, 'utf-8');
-        } catch {
-            // File may be mid-write or temporarily locked on Windows
-            if (allowRetry) {
-                this.scheduleRetry(varsPath);
-            }
-            this._onDidChangeTreeData.fire();
-            return;
-        }
-
-        const isUnterminated = raw.length > 0 && !raw.endsWith('\n') && !raw.endsWith('\r');
-        this.variables = parseVarsTsv(raw, { dropUnterminatedLastLine: isUnterminated });
-        this._onDidChangeTreeData.fire();
-
-        if (isUnterminated && allowRetry) {
-            this.scheduleRetry(varsPath);
-        }
-    }
-
-    private scheduleRetry(varsPath: string): void {
-        if (this.retryTimer) {
-            clearTimeout(this.retryTimer);
-        }
-        this.retryTimer = setTimeout(() => {
-            this.retryTimer = null;
-            this.loadFromFile(varsPath, false);
-        }, 75);
+        this.loader.load(varsPath);
     }
 
     setFilter(query: string): void {
@@ -254,13 +189,7 @@ export class VariablesPanel implements vscode.TreeDataProvider<VariablesTreeNode
     }
 
     dispose(): void {
-        if (this.retryTimer) {
-            clearTimeout(this.retryTimer);
-            this.retryTimer = null;
-        }
-        if (activeVariablesPanel === this) {
-            activeVariablesPanel = undefined;
-        }
+        this.loader.dispose();
         this._onDidChangeTreeData.dispose();
     }
 }

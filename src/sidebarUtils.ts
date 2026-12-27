@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import { isStataMissingToken, parseStrictNumber } from './dataUtils';
 
 export interface StataVariableInfo {
@@ -294,4 +295,62 @@ export function parseResultsTsv(content: string, options?: TsvParseOptions): Sto
     }
 
     return groups;
+}
+
+/**
+ * Reads a TSV file that Stata may still be writing. No path or a missing file
+ * reports `empty`; a read error (Windows can lock the file briefly) reports
+ * `undefined` so the caller keeps what it shows; an unterminated last line is
+ * parsed without that line. Either of the last two retries once after 75 ms.
+ */
+export class TsvFileLoader<T> {
+    private retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    constructor(
+        private readonly parse: (content: string, options: TsvParseOptions) => T,
+        private readonly empty: T,
+        private readonly onLoad: (value: T | undefined) => void,
+    ) {}
+
+    load(filePath: string): void {
+        this.cancelRetry();
+        this.read(filePath, true);
+    }
+
+    dispose(): void {
+        this.cancelRetry();
+    }
+
+    private read(filePath: string, allowRetry: boolean): void {
+        if (!filePath || !fs.existsSync(filePath)) {
+            this.onLoad(this.empty);
+            return;
+        }
+        let raw: string;
+        try {
+            raw = fs.readFileSync(filePath, 'utf-8');
+        } catch {
+            if (allowRetry) { this.scheduleRetry(filePath); }
+            this.onLoad(undefined);
+            return;
+        }
+        const isUnterminated = raw.length > 0 && !raw.endsWith('\n') && !raw.endsWith('\r');
+        this.onLoad(this.parse(raw, { dropUnterminatedLastLine: isUnterminated }));
+        if (isUnterminated && allowRetry) { this.scheduleRetry(filePath); }
+    }
+
+    private scheduleRetry(filePath: string): void {
+        this.cancelRetry();
+        this.retryTimer = setTimeout(() => {
+            this.retryTimer = null;
+            this.read(filePath, false);
+        }, 75);
+    }
+
+    private cancelRetry(): void {
+        if (this.retryTimer) {
+            clearTimeout(this.retryTimer);
+            this.retryTimer = null;
+        }
+    }
 }

@@ -3,9 +3,9 @@ import * as path from 'path';
 import { StataTerminal, type RunTarget, type StataErrorEvent } from './stataTerminal';
 import { GraphPanel } from './graphPanel';
 import { DataPanel } from './dataPanel';
-import { VariablesPanel } from './variablesPanel';
+import { FILTER_SORT_CMD, VariablesPanel } from './variablesPanel';
 import { DatasetPanel } from './datasetPanel';
-import { StoredResultsPanel } from './storedResultsPanel';
+import { COPY_RESULT_CMD, StoredResultsPanel, copyStoredResultValue } from './storedResultsPanel';
 import { PlotsListPanel } from './plotsListPanel';
 import { StataCompletionProvider } from './completionProvider';
 import { StataHoverProvider } from './hoverProvider';
@@ -490,6 +490,8 @@ export function activate(context: vscode.ExtensionContext) {
     );
 
     context.subscriptions.push(
+        vscode.commands.registerCommand(FILTER_SORT_CMD, () => variablesPanel.promptFilterOrSort()),
+        vscode.commands.registerCommand(COPY_RESULT_CMD, copyStoredResultValue),
         vscode.commands.registerCommand('stata.refreshVariables', () => {
             if (stataTerminal) {
                 variablesPanel.refreshFromFile(path.join(stataTerminal.tempDir, '_vars.tsv'));
