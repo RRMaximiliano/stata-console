@@ -78,3 +78,42 @@ test('PlotHistoryStore makes history durable immediately and deduplicates by con
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
 });
+
+test('the graph panel posts exactly one update for each prev, next, delete and clear', () => {
+    const fake = require('./helpers/fakeVscode.js').install();
+    fake.Uri = fake.Uri ?? { file: (fsPath) => ({ fsPath }) };
+    const { GraphPanel } = require('../out/graphPanel.js');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stata-graph-panel-test-'));
+    const store = new PlotHistoryStore();
+    const panel = new GraphPanel(tmpDir, store);
+    try {
+        const posts = [];
+        // Stand in for an open, ready webview.
+        panel.panel = {
+            title: '',
+            webview: { asWebviewUri: (uri) => ({ toString: () => `vscode-resource:${uri.fsPath}` }), postMessage: (m) => { posts.push(m); return Promise.resolve(true); } },
+            dispose: () => {},
+        };
+        panel.webviewReady = true;
+        const source = path.join(tmpDir, '_graph.png');
+        for (const byte of [0x11, 0x22, 0x33]) {
+            fs.writeFileSync(source, makeFakePng(byte));
+            store.ingest(source);
+        }
+        posts.length = 0;
+
+        panel.prev();
+        assert.deepEqual(posts.map((p) => [p.index, p.total]), [[1, 3]]);
+        panel.next();
+        assert.deepEqual(posts.slice(1).map((p) => [p.index, p.total]), [[2, 3]]);
+        panel.deleteCurrent();
+        assert.deepEqual(posts.slice(2).map((p) => [p.index, p.total]), [[1, 2]]);
+        store.clear();
+        assert.deepEqual(posts.slice(3).map((p) => p.type), ['empty']);
+        panel.next(); // nothing to move to: no update
+        assert.equal(posts.length, 4);
+    } finally {
+        panel.dispose();
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+});

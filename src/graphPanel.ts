@@ -69,28 +69,15 @@ export class GraphPanel {
         this.syncWebview(true);
     }
 
+    // prev, next and deleteCurrent change only the store: its change listener
+    // updates the webview. show and showByIndex also reveal the panel, so they
+    // mute the listener and sync themselves.
     prev(): void {
-        this.syncing = true;
-        try {
-            if (!this.store.prev()) {
-                return;
-            }
-        } finally {
-            this.syncing = false;
-        }
-        this.syncWebview(false);
+        this.store.prev();
     }
 
     next(): void {
-        this.syncing = true;
-        try {
-            if (!this.store.next()) {
-                return;
-            }
-        } finally {
-            this.syncing = false;
-        }
-        this.syncWebview(false);
+        this.store.next();
     }
 
     showByIndex(index: number): void {
@@ -106,22 +93,10 @@ export class GraphPanel {
         }
     }
 
-    deleteAt(index: number): void {
-        this.syncing = true;
-        try {
-            this.store.deleteAt(index);
-        } finally {
-            this.syncing = false;
-        }
-        if (this.panel) {
-            this.syncWebview(false);
-        }
-    }
-
     deleteCurrent(): void {
         const idx = this.store.getCurrentIndex();
         if (idx >= 0) {
-            this.deleteAt(idx);
+            this.store.deleteAt(idx);
         }
     }
 
@@ -151,18 +126,6 @@ export class GraphPanel {
         } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             void vscode.window.showErrorMessage(`Could not save plot: ${msg}`);
-        }
-    }
-
-    clearAll(): void {
-        this.syncing = true;
-        try {
-            this.store.clear();
-        } finally {
-            this.syncing = false;
-        }
-        if (this.panel) {
-            this.syncWebview(false);
         }
     }
 
