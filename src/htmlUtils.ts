@@ -64,3 +64,24 @@ export function crossPlatformBasename(filePath: string): string {
     const lastSlash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
     return lastSlash >= 0 ? trimmed.slice(lastSlash + 1) : trimmed;
 }
+
+/** A message from a webview: an object with a string `type`, one of `allowed` when given. */
+export function isWebviewMessage<T extends { type: string } = { type: string }>(
+    msg: unknown,
+    allowed?: ReadonlySet<string>,
+): msg is T {
+    if (typeof msg !== 'object' || msg === null) {
+        return false;
+    }
+    const type = (msg as { type?: unknown }).type;
+    return typeof type === 'string' && (!allowed || allowed.has(type));
+}
+
+/**
+ * Content-Security-Policy for the extension's webviews: nothing by default,
+ * styles from the extension or inline, scripts only with this nonce (base64,
+ * so it needs no escaping), and images from the extension when `images` is set.
+ */
+export function webviewCsp(cspSource: string, nonce: string, images = false): string {
+    return `default-src 'none';${images ? ` img-src ${cspSource};` : ''} style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';`;
+}

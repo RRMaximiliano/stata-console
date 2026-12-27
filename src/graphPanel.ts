@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as os from 'os';
-import { createNonce, crossPlatformBasename, escapeHtml, serializeJsonForHtml } from './htmlUtils';
+import { createNonce, crossPlatformBasename, isWebviewMessage, serializeJsonForHtml, webviewCsp } from './htmlUtils';
 import { PlotHistoryStore, sharedPlotHistoryStore } from './plotHistoryStore';
 
 type GraphWebviewPayload =
@@ -17,14 +17,6 @@ type GraphWebviewPayload =
 
 const ALLOWED_ACTIONS = new Set(['ready', 'prev', 'next', 'save', 'delete']);
 
-function isValidGraphMessage(msg: unknown): msg is { type: string } {
-    return (
-        typeof msg === 'object' &&
-        msg !== null &&
-        typeof (msg as { type?: unknown }).type === 'string' &&
-        ALLOWED_ACTIONS.has((msg as { type: string }).type)
-    );
-}
 
 export class GraphPanel {
     private panel: vscode.WebviewPanel | undefined;
@@ -33,12 +25,16 @@ export class GraphPanel {
     private readonly unsubscribeStore: () => void;
     private webviewReady = false;
     private syncing = false;
+    /** Counts store changes, to tell whether the HTML's embedded payload is stale. */
+    private storeRevision = 0;
+    private shellRevision = -1;
 
     constructor(tempDir: string, store: PlotHistoryStore = sharedPlotHistoryStore) {
         this.tempDir = tempDir;
         this.store = store;
         this.store.setTempDir(tempDir);
         this.unsubscribeStore = this.store.onChange(() => {
+            this.storeRevision++;
             if (!this.syncing && this.panel) {
                 this.syncWebview(false);
             }
@@ -148,13 +144,14 @@ export class GraphPanel {
         );
 
         panel.webview.onDidReceiveMessage((msg: unknown) => {
-            if (!isValidGraphMessage(msg)) {
+            if (!isWebviewMessage(msg, ALLOWED_ACTIONS)) {
                 return;
             }
             switch (msg.type) {
                 case 'ready':
                     this.webviewReady = true;
-                    if (this.panel) {
+                    // The page already rendered the embedded payload; send one only if the store moved on.
+                    if (this.panel && this.storeRevision !== this.shellRevision) {
                         void this.panel.webview.postMessage(this.buildPayload(this.panel.webview));
                     }
                     break;
@@ -180,6 +177,7 @@ export class GraphPanel {
 
         this.panel = panel;
         const initialPayload = this.buildPayload(panel.webview);
+        this.shellRevision = this.storeRevision;
         panel.webview.html = this.getShellHtml(panel.webview, initialPayload);
         return panel;
     }
@@ -230,7 +228,7 @@ export class GraphPanel {
 
     private getShellHtml(webview: vscode.Webview, initialPayload: GraphWebviewPayload): string {
         const nonce = createNonce();
-        const csp = `default-src 'none'; img-src ${webview.cspSource}; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${escapeHtml(nonce)}';`;
+        const csp = webviewCsp(webview.cspSource, nonce, true);
         const serializedInitial = serializeJsonForHtml(initialPayload);
 
         return `<!DOCTYPE html>
@@ -406,7 +404,7 @@ img#plotImg {
         </div>
     </div>
 </div>
-<script nonce="${escapeHtml(nonce)}">
+<script nonce="${nonce}">
 (function() {
     const vscode = acquireVsCodeApi();
     const emptyState = document.getElementById('emptyState');

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { getStataPathDiagnostics } from './config';
-import { createNonce } from './htmlUtils';
+import { createNonce, isWebviewMessage } from './htmlUtils';
 import {
     buildHelpFileCandidates,
     deriveStataInstallRoots,
@@ -131,12 +131,10 @@ function resolveIncludeContent(includeTopic: string, sourceFilePath: string, sea
     }
 }
 
-function isValidSthlpMessage(msg: unknown): msg is { type: string; target?: unknown; url?: unknown; filePath?: unknown } {
-    return typeof msg === 'object' && msg !== null && typeof (msg as { type?: unknown }).type === 'string';
-}
+type SthlpMessage = { type: string; target?: unknown; url?: unknown; filePath?: unknown };
 
 function handleWebviewMessage(rawMsg: unknown): void {
-    if (!isValidSthlpMessage(rawMsg)) {
+    if (!isWebviewMessage<SthlpMessage>(rawMsg)) {
         return;
     }
 

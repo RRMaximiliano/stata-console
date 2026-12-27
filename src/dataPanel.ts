@@ -1,28 +1,15 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
-import { createNonce, escapeHtml, serializeJsonForHtml } from './htmlUtils';
-import { STATA_SORT_SCRIPT, prepareCsvTable } from './dataUtils';
+import { createNonce, isWebviewMessage, serializeJsonForHtml, webviewCsp } from './htmlUtils';
+import { type PreparedCsvTable, STATA_SORT_SCRIPT, prepareCsvTable } from './dataUtils';
 
-type DataViewerPayload =
-    | { type: 'empty' }
-    | {
-        type: 'data';
-        headers: string[];
-        rows: string[][];
-        numericCols: boolean[];
-        showing: number;
-        total: number;
-        truncated: boolean;
-        shapeKey: string;
-    };
-
-function isValidWebviewMessage(msg: unknown): msg is { type: string } {
-    return typeof msg === 'object' && msg !== null && typeof (msg as { type?: unknown }).type === 'string';
-}
+type DataViewerPayload = { type: 'empty' } | ({ type: 'data' } & PreparedCsvTable);
 
 export class DataPanel {
     private panel: vscode.WebviewPanel | undefined;
     private latestPayload: DataViewerPayload = { type: 'empty' };
+    /** The payload embedded in the webview HTML, which the page renders on load. */
+    private shellPayload: DataViewerPayload | undefined;
     private webviewReady = false;
 
     show(csvPath: string, totalObs?: number): void {
@@ -50,12 +37,15 @@ export class DataPanel {
             );
 
             this.panel.webview.onDidReceiveMessage((msg: unknown) => {
-                if (!isValidWebviewMessage(msg)) {
+                if (!isWebviewMessage(msg)) {
                     return;
                 }
                 if (msg.type === 'ready' && this.panel) {
                     this.webviewReady = true;
-                    void this.panel.webview.postMessage(this.latestPayload);
+                    // The page already rendered the embedded payload; send only a newer one.
+                    if (this.latestPayload !== this.shellPayload) {
+                        void this.panel.webview.postMessage(this.latestPayload);
+                    }
                 }
             });
 
@@ -64,6 +54,7 @@ export class DataPanel {
                 this.webviewReady = false;
             });
 
+            this.shellPayload = payload;
             this.panel.webview.html = this.getShellHtml(this.panel.webview, payload);
             return;
         }
@@ -95,21 +86,12 @@ export class DataPanel {
             return { type: 'empty' };
         }
 
-        return {
-            type: 'data',
-            headers: table.headers,
-            rows: table.rows,
-            numericCols: table.numericCols,
-            showing: table.showing,
-            total: table.total,
-            truncated: table.truncated,
-            shapeKey: table.shapeKey,
-        };
+        return { type: 'data', ...table };
     }
 
     private getShellHtml(webview: vscode.Webview, initialPayload: DataViewerPayload): string {
         const nonce = createNonce();
-        const csp = `default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${escapeHtml(nonce)}';`;
+        const csp = webviewCsp(webview.cspSource, nonce);
         const serializedInitial = serializeJsonForHtml(initialPayload);
 
         return `<!DOCTYPE html>
@@ -323,7 +305,7 @@ tbody tr.spacer-row td {
         <div class="no-matches" id="noMatches">No matching observations</div>
     </div>
 </div>
-<script nonce="${escapeHtml(nonce)}">
+<script nonce="${nonce}">
 (function() {
     const vscode = acquireVsCodeApi();
     const ROW_HEIGHT = 26;
