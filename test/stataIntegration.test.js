@@ -15,7 +15,7 @@ const enabled = process.env.STATA_INTEGRATION === '1' && fs.existsSync(BIN);
 const skip = enabled ? false : 'set STATA_INTEGRATION=1 (and have a Stata console binary) to run';
 
 const fakeVscode = require('./helpers/fakeVscode.js').install();
-const { buildBrowseHelper, buildPostDoFile, rewriteCode } = require('../out/stataCode.js');
+const { buildBrowseHelper, buildGraphExportHelper, buildPostDoFile, rewriteCode } = require('../out/stataCode.js');
 const { ConsoleBackend } = require('../out/stataProcess.js');
 const { PyStataBackend } = require('../out/pystataBackend.js');
 const { StataTerminal } = require('../out/stataTerminal.js');
@@ -49,6 +49,7 @@ function postPaths(dir) {
 function setupPost(dir) {
     fs.writeFileSync(path.join(dir, '_post.do'), buildPostDoFile(postPaths(dir)));
     fs.writeFileSync(path.join(dir, '_browse.do'), buildBrowseHelper(dir));
+    fs.writeFileSync(path.join(dir, '_graph_export.do'), buildGraphExportHelper());
 }
 
 const tsv = (file) => fs.readFileSync(file, 'utf-8').split('\n').filter(Boolean).map((l) => l.split('\t'));
@@ -249,7 +250,7 @@ test('rewritten user code runs: inline graph exports, browse export, CRLF input'
     setupPost(dir);
     const { code, graphCount, browseBase } = rewriteCode(
         'sysuse auto, clear\r\nscatter price mpg\r\nhistogram mpg\r\nbrowse price mpg if foreign\r\n',
-        { dir, runId: 1, browseLimit: 10, browseHelper: `${dir}/_browse.do` },
+        { dir, runId: 1, browseLimit: 10, browseHelper: `${dir}/_browse.do`, graphHelper: `${dir}/_graph_export.do` },
     );
     assert.equal(graphCount, 2);
     fs.writeFileSync(path.join(dir, 'user.do'), code);

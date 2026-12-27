@@ -56,7 +56,7 @@ export interface RewriteOptions {
     /** Do-file that exports the Data Viewer CSV (see `buildBrowseHelper`). */
     browseHelper: string;
     /** Do-file that exports the current graph without touching `_rc` (see `buildGraphExportHelper`). */
-    graphHelper?: string;
+    graphHelper: string;
 }
 
 export interface RewriteResult {
@@ -148,9 +148,7 @@ export function rewriteCode(code: string, o: RewriteOptions): RewriteResult {
                 if (!graphSkipped) {
                     graphCount++;
                     const file = `${o.dir}/_cap_${o.runId}_${graphCount}.png`;
-                    out.push(o.graphHelper
-                        ? `quietly run ${stataQuote(o.graphHelper)} ${stataQuote(file)} ${graphCaptured ? 1 : 0} ${GRAPH_WIDTH}`
-                        : `capture quietly graph export ${stataQuote(file)}, as(png) width(${GRAPH_WIDTH}) replace`);
+                    out.push(`quietly run ${stataQuote(o.graphHelper)} ${stataQuote(file)} ${graphCaptured ? 1 : 0} ${GRAPH_WIDTH}`);
                 }
             }
         }

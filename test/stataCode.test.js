@@ -18,11 +18,11 @@ const options = {
     runId: 7,
     browseLimit: 500,
     browseHelper: '/tmp/stata-vsc-abc/_browse.do',
+    graphHelper: '/tmp/stata-vsc-abc/_graph_export.do',
 };
 
-test('with a graph helper, graph capture preserves _rc and skips failed captured graphs', () => {
-    const o = { ...options, graphHelper: '/tmp/stata-vsc-abc/_graph_export.do' };
-    const { code, graphCount } = rewriteCode('scatter y x\ncapture scatter nosuch x\ncap noi histogram x', o);
+test('graph capture preserves _rc and skips failed captured graphs', () => {
+    const { code, graphCount } = rewriteCode('scatter y x\ncapture scatter nosuch x\ncap noi histogram x', options);
     assert.equal(graphCount, 3);
     const runs = code.split('\n').filter((l) => l.startsWith('quietly run'));
     assert.equal(runs.length, 3);
@@ -64,9 +64,9 @@ test('a graph export follows each graph command with a unique file', () => {
     assert.equal(r.code, [
         'sysuse auto, clear',
         'scatter price mpg',
-        'capture quietly graph export `"/tmp/stata-vsc-abc/_cap_7_1.png"\', as(png) width(800) replace',
+        'quietly run `"/tmp/stata-vsc-abc/_graph_export.do"\' `"/tmp/stata-vsc-abc/_cap_7_1.png"\' 0 800',
         'histogram mpg',
-        'capture quietly graph export `"/tmp/stata-vsc-abc/_cap_7_2.png"\', as(png) width(800) replace',
+        'quietly run `"/tmp/stata-vsc-abc/_graph_export.do"\' `"/tmp/stata-vsc-abc/_cap_7_2.png"\' 0 800',
         'summarize price',
         '',
     ].join('\n'));
@@ -76,14 +76,14 @@ test('the export goes after the last line of a /// continued graph command', () 
     const r = rewriteCode('twoway ///\n    (scatter y x) ///\n    , title("t")\ndisplay 1', options);
     const lines = r.code.split('\n');
     assert.equal(lines[2], '    , title("t")');
-    assert.match(lines[3], /^capture quietly graph export/);
+    assert.match(lines[3], /^quietly run .*_cap_7_1\.png/);
     assert.equal(lines[4], 'display 1');
     assert.equal(r.graphCount, 1);
 });
 
 test('commands inside a loop body get the export inside the loop', () => {
     const r = rewriteCode('foreach v of varlist a b {\n    scatter `v\' x\n}', options);
-    assert.deepEqual(r.code.split('\n').map((l) => l.slice(0, 7)), ['foreach', '    sca', 'capture', '}', '']);
+    assert.deepEqual(r.code.split('\n').map((l) => l.slice(0, 7)), ['foreach', '    sca', 'quietly', '}', '']);
 });
 
 test('nodraw graphs and graphs in #delimit, mata, program and comment regions are left alone', () => {
