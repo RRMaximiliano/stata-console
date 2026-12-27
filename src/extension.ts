@@ -356,8 +356,11 @@ function runWholeFile(editor: vscode.TextEditor): void {
     }
     // Run the saved text rather than `do "file"`, so browse and every graph
     // in the file are handled like a selection.
-    void doc.save().then(() => ensureConsole(startDirFor(doc))).then((session) => {
-        session?.sendCode(doc.getText(), workingDir, target);
+    void doc.save().then(() => {
+        // Read the text now: starting the console can take seconds, and edits
+        // typed meanwhile were not saved and are not what the user ran.
+        const code = doc.getText();
+        return ensureConsole(startDirFor(doc)).then((session) => session?.sendCode(code, workingDir, target));
     });
 }
 
