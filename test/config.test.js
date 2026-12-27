@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { EventEmitter } = require('node:events');
 
-function loadConfig({ platform = 'win32', settings = {}, extension, pythonResult, files = [], directories = [] } = {}) {
+function loadConfig({ platform = 'win32', settings = {}, extension, pythonResult, files = [], directories = [], onPath = {} } = {}) {
     const normalized = (file) => file.replace(/\\/g, '/');
     const fileSet = new Set(files.map(normalized));
     const dirSet = new Set(directories.map(normalized));
@@ -30,7 +30,7 @@ function loadConfig({ platform = 'win32', settings = {}, extension, pythonResult
         }
         if (request === 'child_process') {
             return {
-                execFileSync: () => '',
+                execFileSync: (command, args) => onPath[args[0]] ?? '',
                 execFile: (command, args, options, callback) => {
                     probes.push([command, args, options]);
                     callback(pythonResult ? null : new Error('not found'), pythonResult ? JSON.stringify(pythonResult) : '');
@@ -144,7 +144,27 @@ test('absent, old, or failing Python extension APIs fall back safely', async () 
 test('diagnostics report backend, install directory, PyStata and verified Python version', async () => {
     const { config } = loadConfig({ settings: { installDir }, pythonResult: python, directories: [`${installDir}\\utilities\\pystata`] });
     assert.deepEqual(await config.getBackendDiagnostics(), {
-        configuredBackend: 'auto', backend: 'pystata', installDir, pystataExists: true,
+        configuredBackend: 'auto', backend: 'pystata', stataPath: undefined, installDir, pystataExists: true,
         python: { path: python.path, version: '3.12.8', bits: 64 },
     });
+});
+
+test('diagnostics report the Stata the console starts, not an older one on PATH', async () => {
+    const stata16 = 'C:\\Program Files\\Stata16\\StataSE-64.exe';
+    const stata18 = 'C:\\Program Files\\Stata18\\StataSE-64.exe';
+    const machine = {
+        onPath: { 'StataSE-64.exe': stata16 }, pythonResult: python,
+        files: [stata16, stata18], directories: ['C:\\Program Files\\Stata18\\utilities\\pystata'],
+    };
+    const { config } = loadConfig(machine);
+    const diagnostics = await config.getBackendDiagnostics();
+    assert.equal(diagnostics.stataPath, stata18);
+    assert.equal(diagnostics.installDir, 'C:\\Program Files\\Stata18');
+    assert.equal(diagnostics.pystataExists, true);
+    assert.equal((await config.resolveBackend()).backend.options.stataDir, diagnostics.installDir);
+
+    // An invalid stata.stataPath stops the console, so no path is reported as selected.
+    const invalid = loadConfig({ ...machine, settings: { stataPath: 'missing.exe' } });
+    assert.equal((await invalid.config.getBackendDiagnostics()).stataPath, undefined);
+    assert.match((await invalid.config.resolveBackend()).error, /Configured Stata path/);
 });
