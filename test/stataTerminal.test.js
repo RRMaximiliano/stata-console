@@ -223,6 +223,20 @@ test('a backend that cannot run abandons the batch instead of sticking busy', ()
     assert.ok(plain().includes('Stata process is not running'));
 });
 
+test('a running backend that refuses a batch leaves the console idle with a prompt', () => {
+    const { backend, term, state, plain } = setup();
+    const execute = backend.execute.bind(backend);
+    backend.execute = () => { throw new Error('PyStata batches require single-line Stata commands.'); };
+    state.text = '';
+    term.sendCode('display 1');
+    assert.deepEqual(state.busy, []);
+    assert.match(plain(), /single-line[\s\S]*\. $/, 'the error is shown and the prompt is back');
+    backend.execute = execute;
+    type(term, 'display 2\r');
+    assert.deepEqual(state.busy, [true]);
+    assert.equal(backend.batches[0][0], 'display 2');
+});
+
 test('Ctrl+C interrupts, abandons a half-typed block, and returns to the prompt when idle', () => {
     const { backend, term, plain } = setup();
     type(term, 'forvalues i = 1/3 {\r');

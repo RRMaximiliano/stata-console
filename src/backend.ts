@@ -39,6 +39,8 @@ export interface StataBackend {
      * Queue a batch of single-line Stata commands, executed in order.
      * Returns a batch id; `done` fires with that id once the whole batch has run.
      * Batches submitted before `ready` are queued and run afterwards.
+     * Throws if the backend is alive but refuses the batch, so no `done` will
+     * ever arrive for it.
      */
     execute(commands: string[]): number;
 
