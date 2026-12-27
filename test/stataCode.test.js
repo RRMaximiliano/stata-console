@@ -10,6 +10,7 @@ const {
     rewriteCode,
     stataPathText,
     stataQuote,
+    stripLineComment,
 } = require('../out/stataCode.js');
 
 const options = {
@@ -189,4 +190,11 @@ test('generated do-files have balanced braces', () => {
         const closes = (text.match(/\}/g) || []).length;
         assert.equal(opens, closes);
     }
+});
+
+test('stripLineComment drops a trailing // comment but keeps // inside a word', () => {
+    assert.equal(stripLineComment('regress y x // main spec'), 'regress y x');
+    assert.equal(stripLineComment('// whole line'), '');
+    assert.equal(stripLineComment('use http://example.com/x.dta'), 'use http://example.com/x.dta');
+    assert.equal(stripLineComment('  summarize  '), 'summarize');
 });

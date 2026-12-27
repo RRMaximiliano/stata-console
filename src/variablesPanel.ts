@@ -53,6 +53,11 @@ export class VariablesPanel implements vscode.TreeDataProvider<VariablesTreeNode
         ensureFilterSortCommand();
     }
 
+    /** The dataset's variable names in dataset order, for completion. */
+    get variableNames(): string[] {
+        return this.variables.map((v) => v.name);
+    }
+
     refreshFromFile(varsPath: string): void {
         if (this.retryTimer) {
             clearTimeout(this.retryTimer);

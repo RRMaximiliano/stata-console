@@ -17,6 +17,12 @@ export function stataQuote(fsPath: string): string {
     return '`"' + stataPathText(fsPath) + '"\'';
 }
 
+/** A line without its trailing `//` comment, trimmed. */
+export function stripLineComment(text: string): string {
+    const i = text.search(/(?:^|\s)\/\//);
+    return (i === -1 ? text : text.slice(0, i)).trim();
+}
+
 /** Width in pixels of every exported graph. */
 const GRAPH_WIDTH = 800;
 

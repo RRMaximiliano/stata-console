@@ -1,6 +1,14 @@
 import * as path from 'path';
+import { crossPlatformBasename } from './htmlUtils';
 
 export type StataEdition = 'mp' | 'se' | 'be';
+
+/** macOS app bundle names for each edition. */
+const MAC_APP_NAMES: Record<StataEdition, string[]> = {
+    mp: ['StataMP.app', 'StataMPM1.app'],
+    se: ['StataSE.app'],
+    be: ['StataBE.app', 'Stata.app'],
+};
 
 export interface ResolverEnvironment {
     platform: NodeJS.Platform;
@@ -53,7 +61,7 @@ function platformPath(env: ResolverEnvironment): typeof path.posix {
 }
 
 export function editionFromExecutable(executablePath: string): StataEdition | undefined {
-    const name = pathBasename(executablePath).toLowerCase();
+    const name = crossPlatformBasename(executablePath).toLowerCase();
     if (/^stata-?mp(?:m1)?(?:-64)?(?:\.exe)?$/.test(name)) {
         return 'mp';
     }
@@ -76,7 +84,12 @@ export function resolveStataInstallDir(executablePath: string, env: ResolverEnvi
     }
     const dir = paths.dirname(resolved);
     const parent = paths.dirname(dir);
-    return env.platform !== 'win32' && env.isDirectory(paths.join(parent, 'utilities', 'pystata')) ? parent : dir;
+    return env.platform !== 'win32' && hasPyStata(parent, env) ? parent : dir;
+}
+
+/** Does this Stata install directory ship PyStata (Stata 17+)? */
+export function hasPyStata(installDir: string, env: ResolverEnvironment): boolean {
+    return env.isDirectory(platformPath(env).join(installDir, 'utilities', 'pystata'));
 }
 
 export function expandUserPath(inputPath: string, homeDir: string): string {
@@ -91,14 +104,8 @@ export function expandUserPath(inputPath: string, homeDir: string): string {
     return trimmed;
 }
 
-export function pathBasename(filePath: string): string {
-    const normalized = filePath.replace(/\\/g, '/').replace(/\/+$/, '');
-    const idx = normalized.lastIndexOf('/');
-    return idx >= 0 ? normalized.slice(idx + 1) : normalized;
-}
-
 export function appBundleExecutableCandidates(appPath: string, edition?: string): string[] {
-    const appBase = pathBasename(appPath).toLowerCase();
+    const appBase = crossPlatformBasename(appPath).toLowerCase();
     const appSpecific = appBase.includes('statamp') ? ['stata-mp']
         : appBase.includes('statase') ? ['stata-se']
         : appBase.includes('statabe') ? ['stata-be']
@@ -138,11 +145,8 @@ export function resolveConfiguredPath(
             return existingExecutable(binaryNames(edition).map((name) => `${normalized}/${name}`), env);
         }
 
-        const apps = editionOrder(edition).flatMap((ed) => {
-            const appNames = ed === 'mp' ? ['StataMP.app', 'StataMPM1.app']
-                : ed === 'se' ? ['StataSE.app'] : ['StataBE.app', 'Stata.app'];
-            return appNames.flatMap((app) => appBundleExecutableCandidates(paths.join(normalized, app), edition));
-        });
+        const apps = editionOrder(edition).flatMap((ed) =>
+            MAC_APP_NAMES[ed].flatMap((app) => appBundleExecutableCandidates(paths.join(normalized, app), edition)));
         return existingExecutable([...apps, ...binaryNames(edition).map((name) => paths.join(normalized, name))], env);
     }
 
@@ -199,15 +203,9 @@ export function buildSearchPaths(
 
     if (env.platform === 'darwin') {
         const macDirs = ['/Applications/StataNow', '/Applications/Stata'];
-        const appNames: Record<StataEdition, string[]> = {
-            mp: ['StataMP.app', 'StataMPM1.app'],
-            se: ['StataSE.app'],
-            be: ['StataBE.app', 'Stata.app'],
-        };
-
         for (const ed of editionOrder(edition)) {
             for (const dir of macDirs) {
-                for (const appName of appNames[ed]) {
+                for (const appName of MAC_APP_NAMES[ed]) {
                     for (const candidate of appBundleExecutableCandidates(`${dir}/${appName}`, edition)) {
                         paths.add(candidate);
                     }
@@ -222,7 +220,7 @@ export function buildSearchPaths(
         }
 
         const appResults = env.execFile('mdfind', [
-            'kMDItemContentType == "com.apple.application-bundle" && (kMDItemFSName == "StataMP.app" || kMDItemFSName == "StataMPM1.app" || kMDItemFSName == "StataSE.app" || kMDItemFSName == "StataBE.app" || kMDItemFSName == "Stata.app")',
+            `kMDItemContentType == "com.apple.application-bundle" && (${Object.values(MAC_APP_NAMES).flat().map((app) => `kMDItemFSName == "${app}"`).join(' || ')})`,
         ]);
         if (appResults) {
             for (const appPath of appResults.split('\n').map((line) => line.trim()).filter(Boolean)) {
