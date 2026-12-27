@@ -54,7 +54,7 @@ function formatPathDiagnostics(diagnostics: StataPathDiagnostics, backend: Backe
         `Preferred edition: ${diagnostics.edition}`,
         `Configured stata.stataPath: ${diagnostics.configuredPath || '(empty)'}`,
         `Resolved configured path: ${diagnostics.resolvedConfiguredPath || '(not resolved)'}`,
-        `Selected path: ${diagnostics.selectedPath || '(none)'}`,
+        `Selected path (used by the console): ${backend.stataPath || '(none)'}`,
         `Backend: ${backend.backend} (stata.backend: ${backend.configuredBackend})`,
         `Install directory: ${backend.installDir || '(not resolved)'}`,
         `utilities/pystata exists: ${backend.pystataExists ? 'yes' : 'no'}`,
@@ -75,13 +75,13 @@ function formatPathDiagnostics(diagnostics: StataPathDiagnostics, backend: Backe
 
 async function showPathDiagnostics(): Promise<void> {
     const diagnostics = getStataPathDiagnostics();
-    const backend = await getBackendDiagnostics(diagnostics.selectedPath);
+    const backend = await getBackendDiagnostics();
     const report = formatPathDiagnostics(diagnostics, backend);
     outputChannel.clear();
     outputChannel.appendLine(report);
     outputChannel.show(true);
 
-    const detected = diagnostics.selectedPath || backend.pystataExists;
+    const detected = backend.stataPath || backend.pystataExists;
     const message = detected
         ? 'Stata path diagnostics written to the "Stata Console" output channel.'
         : 'No Stata executable was detected. See the "Stata Console" output channel for details.';

@@ -187,23 +187,22 @@ export function backendChoice(setting: string, platform: NodeJS.Platform): Backe
 export interface BackendDiagnostics {
     configuredBackend: string;
     backend: BackendKind;
+    /** The Stata executable a new console would use, chosen as resolveBackend chooses it. */
+    stataPath?: string;
     installDir?: string;
     python?: PythonInterpreter;
     pystataExists: boolean;
     error?: string;
 }
 
-export async function getBackendDiagnostics(stataPath?: string): Promise<BackendDiagnostics> {
+export async function getBackendDiagnostics(): Promise<BackendDiagnostics> {
     const config = vscode.workspace.getConfiguration('stata');
     const env = createResolverEnvironment();
     const configuredBackend = config.get<string>('backend', 'auto');
-    const backend = backendChoice(configuredBackend, env.platform);
-    const configuredDir = config.get<string>('installDir', '').trim();
-    const installDir = configuredDir ? expandUserPath(configuredDir, env.homeDir)
-        : stataPath ? resolveStataInstallDir(stataPath, env) : undefined;
+    const { backend, stataPath, installDir } = selectStata(config, env);
     const pystataExists = !!installDir && env.isDirectory(path.join(installDir, 'utilities', 'pystata'));
     const discovery = await discoverPython(config.get<string>('pythonPath', ''));
-    return { configuredBackend, backend, installDir, pystataExists, ...discovery };
+    return { configuredBackend, backend, stataPath, installDir, pystataExists, ...discovery };
 }
 
 /**
@@ -219,16 +218,11 @@ function findPyStataCapable(edition: string, env: ResolverEnvironment): string |
 }
 
 /**
- * Pick and construct the backend for a new console session.
- * Async because Python discovery (for PyStata) may query other extensions.
+ * Which backend, Stata executable and install directory a new console uses.
+ * Shared by resolveBackend and the diagnostics, so both report the same Stata.
  */
-export async function resolveBackend(): Promise<BackendResolution> {
-    const config = vscode.workspace.getConfiguration('stata');
-    const env = createResolverEnvironment();
+function selectStata(config: vscode.WorkspaceConfiguration, env: ResolverEnvironment) {
     const backend = backendChoice(config.get<string>('backend', 'auto'), env.platform);
-    if (backend === 'console' && env.platform === 'win32') {
-        return { error: 'The console backend is unavailable on Windows. Set stata.backend to auto or pystata; Stata 17+ is required for Windows.' };
-    }
     const userPath = config.get<string>('stataPath', '').trim();
     const edition = config.get<string>('stataEdition', 'MP');
     const configuredDir = config.get<string>('installDir', '').trim();
@@ -236,14 +230,28 @@ export async function resolveBackend(): Promise<BackendResolution> {
         : backend === 'pystata' && configuredDir ? resolveConfiguredPath(expandUserPath(configuredDir, env.homeDir), edition, env)
         : backend === 'pystata' ? findPyStataCapable(edition, env) ?? resolveStataPath(edition, env)
         : resolveStataPath(edition, env);
+    const installDir = configuredDir ? expandUserPath(configuredDir, env.homeDir)
+        : stataPath ? resolveStataInstallDir(stataPath, env) : undefined;
+    return { backend, userPath, edition, stataPath, installDir };
+}
+
+/**
+ * Pick and construct the backend for a new console session.
+ * Async because Python discovery (for PyStata) may query other extensions.
+ */
+export async function resolveBackend(): Promise<BackendResolution> {
+    const config = vscode.workspace.getConfiguration('stata');
+    const env = createResolverEnvironment();
+    const { backend, userPath, edition, stataPath, installDir } = selectStata(config, env);
+    if (backend === 'console' && env.platform === 'win32') {
+        return { error: 'The console backend is unavailable on Windows. Set stata.backend to auto or pystata; Stata 17+ is required for Windows.' };
+    }
     if (userPath && !stataPath) {
         return { error: `Configured Stata path is not a valid executable: ${userPath}. Correct stata.stataPath or leave it empty for auto-detection.` };
     }
     if (backend === 'console') {
         return stataPath ? { backend: new ConsoleBackend(stataPath) } : { error: getStataPathHelp() };
     }
-    const installDir = configuredDir ? expandUserPath(configuredDir, env.homeDir)
-        : stataPath ? resolveStataInstallDir(stataPath, env) : undefined;
     if (!installDir || !env.isDirectory(path.join(installDir, 'utilities', 'pystata'))) {
         return { error: `${env.platform === 'win32' ? 'Stata 17+ required for Windows.' : 'PyStata requires Stata 17+.'} Could not find utilities/pystata${installDir ? ` in ${installDir}` : ''}. Set stata.installDir to the Stata installation directory (not the .app or executable).` };
     }
