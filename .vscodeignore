@@ -6,6 +6,8 @@ eslint.config.mjs
 src/**
 test/**
 examples/**
+# The README screenshot; the Marketplace and Open VSX load it from GitHub.
+resources/console.png
 tsconfig.json
 package-lock.json
 *.vsix
