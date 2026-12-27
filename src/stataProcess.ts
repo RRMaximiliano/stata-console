@@ -1,5 +1,5 @@
 import { spawn, ChildProcess } from 'child_process';
-import { BaseBackend, type BackendKind } from './backend';
+import { BaseBackend, killOnHostExit, type BackendKind } from './backend';
 
 // The echoed command contains `"__VSC" "_DONE__` while the printed result is
 // `__VSC_DONE__ <id>`, so the two lines can never be confused.
@@ -19,6 +19,7 @@ export class ConsoleBackend extends BaseBackend {
 
     private process: ChildProcess | null = null;
     private nextBatchId = 0;
+    private lastDoneId = 0;
     private partial = '';
     private partialTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -127,7 +128,8 @@ export class ConsoleBackend extends BaseBackend {
                     this.fire('output', buffer);
                     buffer = '';
                 }
-                this.fire('done', parseInt(done[1], 10));
+                this.lastDoneId = parseInt(done[1], 10);
+                this.fire('done', this.lastDoneId);
                 continue;
             }
             buffer += line;
@@ -145,15 +147,22 @@ export class ConsoleBackend extends BaseBackend {
         return this.process !== null && !this.disposed;
     }
 
-    /** Ask Stata to `exit, clear`; kill it if it has not exited after two seconds. */
+    /**
+     * Ask an idle Stata to `exit, clear`, and kill it if it has not exited after
+     * two seconds. A Stata still running commands is killed at once, so the
+     * commands queued behind the current one never run.
+     */
     stop(): void {
         const proc = this.process;
         if (!proc) {
             return;
         }
-        if (proc.stdin?.writable) {
-            proc.stdin.write('exit, clear\n');
+        if (this.lastDoneId < this.nextBatchId || !proc.stdin?.writable) {
+            proc.kill('SIGKILL');
+            return;
         }
+        proc.stdin.write('exit, clear\n');
+        killOnHostExit(proc);
         setTimeout(() => {
             if (this.process === proc) {
                 proc.kill('SIGKILL');

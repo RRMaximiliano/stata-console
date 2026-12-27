@@ -363,3 +363,35 @@ test('the console width is sent again when the batch carrying it is refused', ()
     type(term, 'display 2\r');
     assert.equal(backend.batches.at(-1)[0], `quietly set linesize ${linesizeFor(120)}`);
 });
+
+test('an LF typed well after an Enter is its own Enter', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+    const { backend, term, plain } = setup();
+    type(term, 'display 1\r');
+    done(backend, 1);
+    const prompts = () => (plain().match(/^\. /gm) || []).length;
+    const before = prompts();
+    t.mock.timers.tick(1000);
+    type(term, '\n');
+    assert.equal(prompts(), before + 1);
+});
+
+test('a capture that cannot be read yet is retried without reordering the plots', {
+    skip: process.platform === 'win32' || process.getuid?.() === 0 ? 'needs POSIX permissions as a normal user' : false,
+}, () => {
+    const { term, state } = setup();
+    const old = new Date(Date.now() - 5000);
+    const magic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const iend = Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+    const files = [1, 2].map((n) => path.join(term.tempDir, `_cap_1_${n}.png`));
+    files.forEach((file, i) => {
+        fs.writeFileSync(file, Buffer.concat([magic, Buffer.alloc(300, i + 1), iend]));
+        fs.utimesSync(file, old, old);
+    });
+    fs.chmodSync(files[0], 0o000);
+    term.sweepGraphs(false);
+    assert.deepEqual(state.graphs, []);
+    fs.chmodSync(files[0], 0o644);
+    term.sweepGraphs(false);
+    assert.deepEqual(state.graphs, ['_cap_1_1.png', '_cap_1_2.png']);
+});

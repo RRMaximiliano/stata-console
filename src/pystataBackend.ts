@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'child_process';
 import { randomBytes } from 'crypto';
 import * as path from 'path';
-import { BaseBackend } from './backend';
+import { BaseBackend, killOnHostExit } from './backend';
 import type { StataEdition } from './stataPathResolver';
 
 type BridgeMessage = { type: 'ready' } | { type: 'done'; id: number }
@@ -95,6 +95,9 @@ export class PyStataBackend extends BaseBackend {
     readonly label: string;
     private process: ChildProcess | null = null;
     private nextBatchId = 0;
+    /** Last batch sent to the bridge, and last one it finished. */
+    private lastSentId = 0;
+    private lastDoneId = 0;
     private ready = false;
     private stopping = false;
     private startupFailed = false;
@@ -200,6 +203,7 @@ export class PyStataBackend extends BaseBackend {
             this.flushPending();
             this.fire('ready');
         } else if (message.type === 'done') {
+            this.lastDoneId = message.id;
             this.fire('done', message.id);
         } else {
             if (message.type === 'init_error') {
@@ -214,6 +218,7 @@ export class PyStataBackend extends BaseBackend {
         if (this.ready && !this.stopping) {
             for (const request of this.pending.splice(0)) {
                 this.write(request);
+                this.lastSentId = request.id;
             }
         }
     }
@@ -236,7 +241,11 @@ export class PyStataBackend extends BaseBackend {
         return this.process !== null && !this.disposed;
     }
 
-    /** Ask the bridge to stop (Stata runs `exit, clear`); kill it if it has not exited after two seconds. */
+    /**
+     * Ask an idle bridge to stop (Stata runs `exit, clear`), and kill it if it
+     * has not exited after two seconds. A bridge still running commands is
+     * killed at once, so the commands queued behind the current one never run.
+     */
     stop(): void {
         const proc = this.process;
         if (!proc || this.stopping) {
@@ -244,7 +253,12 @@ export class PyStataBackend extends BaseBackend {
         }
         this.stopping = true;
         this.pending = [];
+        if (this.lastDoneId < this.lastSentId) {
+            proc.kill('SIGKILL');
+            return;
+        }
         this.write({ type: 'stop' });
+        killOnHostExit(proc);
         this.stopTimer = setTimeout(() => {
             if (this.process === proc) {
                 proc.kill('SIGKILL');

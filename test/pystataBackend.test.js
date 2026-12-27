@@ -219,3 +219,13 @@ test('dispose asks the bridge to stop and kills it only if it is still running t
     t.mock.timers.tick(2000);
     assert.deepEqual(quick.kills, []);
 });
+
+test('dispose kills a bridge that is still running commands, so queued commands never run', () => {
+    const busy = fakeBackend();
+    busy.backend.start('/tmp');
+    busy.control({ type: 'ready' });
+    busy.backend.execute(['bootstrap, reps(1000): regress price mpg']);
+    busy.backend.dispose();
+    assert.deepEqual(busy.kills, ['SIGKILL']);
+    assert.ok(!busy.writes.some((w) => w.type === 'stop'));
+});
