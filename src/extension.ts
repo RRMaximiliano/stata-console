@@ -38,6 +38,10 @@ function updateStataTerminalFocus(): void {
         !!terminal && vscode.window.activeTerminal === terminal);
 }
 
+function isStataDetected(backend: BackendDiagnostics): boolean {
+    return !!backend.stataPath || backend.pystataExists;
+}
+
 function formatPathDiagnostics(diagnostics: StataPathDiagnostics, backend: BackendDiagnostics): string {
     const lines = [
         'Stata Path Diagnostics',
@@ -58,8 +62,7 @@ function formatPathDiagnostics(diagnostics: StataPathDiagnostics, backend: Backe
         '',
         'Detected install candidates on disk:',
         ...(diagnostics.existingCandidates.length > 0 ? diagnostics.existingCandidates.map((candidate) => `  ${candidate}`) : ['  (none)']),
-        '',
-        `Help: ${diagnostics.helpMessage}`,
+        ...(isStataDetected(backend) ? [] : ['', `Help: ${diagnostics.helpMessage}`]),
     ];
     return lines.join('\n');
 }
@@ -72,7 +75,7 @@ async function showPathDiagnostics(): Promise<void> {
     outputChannel.appendLine(report);
     outputChannel.show(true);
 
-    const detected = backend.stataPath || backend.pystataExists;
+    const detected = isStataDetected(backend);
     const message = detected
         ? 'Stata path diagnostics written to the "Stata Console" output channel.'
         : 'No Stata executable was detected. See the "Stata Console" output channel for details.';
