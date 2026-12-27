@@ -47,9 +47,11 @@ export interface StataBackend {
     /** Request a Stata `--Break--` of the currently running command. */
     interrupt(): void;
     isRunning(): boolean;
-    /** Graceful shutdown (`exit, clear`), escalating to kill after a timeout. */
-    stop(): void;
-    /** Immediate kill and listener cleanup. */
+    /**
+     * Shut down: detach every listener, ask Stata to `exit, clear` so it can
+     * clean up its temp files and close open logs, and kill the process if it
+     * is still running two seconds later.
+     */
     dispose(): void;
 
     on<E extends keyof StataBackendEvents>(event: E, listener: (...args: StataBackendEvents[E]) => void): this;
@@ -64,8 +66,10 @@ export abstract class BaseBackend extends EventEmitter implements StataBackend {
     abstract execute(commands: string[]): number;
     abstract interrupt(): void;
     abstract isRunning(): boolean;
-    abstract stop(): void;
     abstract dispose(): void;
+
+    /** Set by dispose: no event reaches a listener after it. */
+    protected disposed = false;
 
     override on<E extends keyof StataBackendEvents>(event: E, listener: (...args: StataBackendEvents[E]) => void): this {
         return super.on(event, listener as (...args: unknown[]) => void);
@@ -76,7 +80,10 @@ export abstract class BaseBackend extends EventEmitter implements StataBackend {
     }
 
     protected fire<E extends keyof StataBackendEvents>(event: E, ...args: StataBackendEvents[E]): void {
-        this.emit(event, ...args);
+        // An 'error' emitted with no listener would throw in the extension host.
+        if (!this.disposed) {
+            this.emit(event, ...args);
+        }
     }
 }
 

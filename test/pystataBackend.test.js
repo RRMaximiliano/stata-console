@@ -198,3 +198,24 @@ test('a refused batch throws instead of waiting for a done that never comes', ()
     assert.deepEqual(fake.writes.map(({ id }) => id), [1]);
     fake.backend.dispose();
 });
+
+test('dispose asks the bridge to stop and kills it only if it is still running two seconds later', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const hung = fakeBackend();
+    hung.backend.start('/tmp');
+    hung.control({ type: 'ready' });
+    hung.backend.dispose();
+    assert.deepEqual(hung.writes, [{ type: 'stop' }]);
+    assert.deepEqual(hung.kills, []);
+    assert.equal(hung.backend.isRunning(), false);
+    t.mock.timers.tick(2000);
+    assert.deepEqual(hung.kills, ['SIGKILL']);
+
+    const quick = fakeBackend();
+    quick.backend.start('/tmp');
+    quick.control({ type: 'ready' });
+    quick.backend.dispose();
+    quick.proc.emit('close', 0);
+    t.mock.timers.tick(2000);
+    assert.deepEqual(quick.kills, []);
+});
