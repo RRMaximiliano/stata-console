@@ -29,8 +29,7 @@
     "Other"
   ],
   "activationEvents": [
-    "onLanguage:stata",
-    "onCommand:stata.openConsole"
+    "onLanguage:stata"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -183,6 +182,14 @@
       "commandPalette": [
         {
           "command": "stata.deletePlot",
+          "when": "false"
+        },
+        {
+          "command": "stata.showPlot",
+          "when": "false"
+        },
+        {
+          "command": "stata.insertVariable",
           "when": "false"
         },
         {
@@ -402,7 +409,7 @@
     "lint": "eslint src --ext .ts",
     "lint:fix": "eslint src --ext .ts --fix",
     "test": "npm run compile && node --test",
-    "verify": "npm run lint && npm run test && npm run compile",
+    "verify": "npm run lint && npm run test",
     "package:vsix": "vsce package"
   },
   "devDependencies": {
