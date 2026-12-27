@@ -113,9 +113,6 @@ export function resolveFileLinks(text: string, documentPath: string, exists: (fi
     let directory: string | undefined = documentDirectory;
     const programStates = new Map<number, { directory: string | undefined; values: Map<string, string | undefined>; index: number }>();
     const links: ResolvedStataLink[] = [];
-    const safeExists = (file: string) => {
-        try { return exists(file); } catch { return false; }
-    };
     for (const reference of extractFileReferences(text)) {
         while (definitionIndex < globals.length && globals[definitionIndex].start < reference.start) {
             const definition = globals[definitionIndex++];
@@ -139,14 +136,14 @@ export function resolveFileLinks(text: string, documentPath: string, exists: (fi
         const absolute = expanded !== undefined && pathFlavor(expanded).isAbsolute(expanded);
         const target: string | undefined = expanded === undefined || (!base && !absolute) ? undefined : resolveStataPath(expanded, base ?? documentDirectory);
         if (reference.directory) {
-            const next: string | undefined = target && safeExists(target) ? target : undefined;
+            const next: string | undefined = target && exists(target) ? target : undefined;
             if (state) { state.directory = next; }
             else { directory = next; }
         }
         if (!target) { continue; }
         const flavor = pathFlavor(target);
         const candidates = reference.extension && !flavor.extname(target) ? [target + reference.extension, target] : [target];
-        const existing = candidates.find(safeExists);
+        const existing = candidates.find(exists);
         if (existing) { links.push({ ...reference, target: existing }); }
     }
     return links;

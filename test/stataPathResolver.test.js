@@ -83,7 +83,7 @@ test('resolveStataPath prefers PATH matches before scanning install locations', 
         ],
     });
 
-    assert.equal(resolveStataPath('', 'MP', env), '/usr/local/bin/stata-mp');
+    assert.equal(resolveStataPath('MP', env), '/usr/local/bin/stata-mp');
 });
 
 test('buildSearchPaths discovers Spotlight app results on macOS', () => {
@@ -173,7 +173,7 @@ test('Windows searches standard and enumerated installs on both Program Files ro
     // installed folders are probed before the hard-coded names, newest first
     assert.ok(paths.indexOf('C:\\Program Files\\StataNow20\\StataMP-64.exe') < paths.indexOf('C:\\Program Files\\Stata19\\StataMP-64.exe'));
     assert.ok(paths.includes('D:\\Program Files\\Stata19\\StataMP-64.exe'));
-    assert.equal(resolveStataPath('', 'SE', env), 'C:\\Program Files (x86)\\Stata16\\StataSE.exe');
+    assert.equal(resolveStataPath('SE', env), 'C:\\Program Files (x86)\\Stata16\\StataSE.exe');
 });
 
 test('Windows binary names include BE, unsuffixed, and older executables', () => {

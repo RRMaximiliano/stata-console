@@ -82,9 +82,6 @@ export class DataPanel {
 
         let content: string;
         try {
-            if (!fs.existsSync(csvPath)) {
-                return { type: 'empty' };
-            }
             content = fs.readFileSync(csvPath, 'utf-8');
         } catch {
             return { type: 'empty' };

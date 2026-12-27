@@ -49,7 +49,7 @@ export class GraphPanel {
         this.syncing = true;
         let status: 'added' | 'duplicate' | 'invalid';
         try {
-            const result = this.store.ingestFromGraphPanel(imagePath, this.tempDir);
+            const result = this.store.ingest(imagePath);
             status = result.status;
         } finally {
             this.syncing = false;

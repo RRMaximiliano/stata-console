@@ -8,7 +8,6 @@ export interface Palette {
     prompt: string;
     cmd: string;
     err: string;
-    errBg: string;
     table: string;
     dim: string;
     bold: string;
@@ -239,10 +238,7 @@ export class OutputProcessor {
         this.afterEndOfDoFile = false;
         this.errorBlock.push(line);
 
-        if (this.inError) {
-            return `${p.errBg}${line}${p.reset}`;
-        }
-        if (ERROR_PREAMBLE_RE.test(stripped)) {
+        if (this.inError || ERROR_PREAMBLE_RE.test(stripped)) {
             this.inError = true;
             return `${p.err}${line}${p.reset}`;
         }

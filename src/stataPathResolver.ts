@@ -270,18 +270,8 @@ export function getStataPathHelp(platform: NodeJS.Platform): string {
     return 'Stata 17+ is required for Windows via PyStata. Set "stata.stataPath" to StataMP-64.exe, StataSE-64.exe, or StataBE-64.exe, or set "stata.installDir" to the Stata installation directory.';
 }
 
-export function resolveStataPath(
-    configuredPath: string,
-    edition: string | undefined,
-    env: ResolverEnvironment,
-): string | undefined {
-    const resolvedConfiguredPath = configuredPath
-        ? resolveConfiguredPath(configuredPath, edition, env)
-        : undefined;
-    if (resolvedConfiguredPath) {
-        return resolvedConfiguredPath;
-    }
-
+/** Auto-detect a Stata executable: PATH first, then the usual install locations. */
+export function resolveStataPath(edition: string | undefined, env: ResolverEnvironment): string | undefined {
     const pathMatches = findExecutablesOnPath(edition, env);
     if (pathMatches.length > 0) {
         return pathMatches[0];

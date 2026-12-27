@@ -86,10 +86,8 @@ export class PyStataStreamParser {
 
 export interface PyStataBackendOptions {
     pythonPath: string;
-    pythonArgs?: string[];
     stataDir: string;
     edition: StataEdition;
-    bridgePath?: string;
 }
 
 export class PyStataBackend extends BaseBackend {
@@ -113,9 +111,6 @@ export class PyStataBackend extends BaseBackend {
         if (this.process || this.disposed) {
             return;
         }
-        this.ready = false;
-        this.stopping = false;
-        this.startupFailed = false;
         const token = randomBytes(16).toString('hex');
         const parser = new PyStataStreamParser(
             (text) => {
@@ -132,8 +127,7 @@ export class PyStataBackend extends BaseBackend {
             token,
         );
         const proc = spawn(this.options.pythonPath, [
-            ...(this.options.pythonArgs ?? []), '-u',
-            this.options.bridgePath ?? path.join(__dirname, '..', 'python', 'stata_bridge.py'),
+            '-u', path.join(__dirname, '..', 'python', 'stata_bridge.py'),
             '--stata-dir', this.options.stataDir, '--edition', this.options.edition, '--token', token,
         ], {
             cwd,

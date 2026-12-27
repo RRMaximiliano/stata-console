@@ -62,12 +62,12 @@ test('Windows probes py with -3 and falls back past invalid or 32-bit interprete
     })).error, /64-bit/);
 });
 
-test('missing or failing Python extension falls back to PATH and reports no interpreter', async () => {
+test('without a Python extension interpreter, discovery falls back to PATH and reports no interpreter', async () => {
     const calls = [];
     const result = await discoverPython('', 'linux', async (command) => {
         calls.push(command);
         return undefined;
-    }, async () => { throw new Error('extension failed'); });
+    }, async () => undefined);
     assert.deepEqual(calls, ['python3', 'python']);
     assert.match(result.error, /Python not found.*stata\.pythonPath/);
     assert.match((await discoverPython('', 'linux', async () => undefined)).error, /Python not found/);

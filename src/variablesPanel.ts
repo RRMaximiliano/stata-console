@@ -9,13 +9,11 @@ import {
     parseVarsTsv,
 } from './sidebarUtils';
 
-export type StataVariable = StataVariableInfo;
-
 class VariablesControlNode {
     readonly kind = 'control' as const;
 }
 
-type VariablesTreeNode = StataVariable | VariablesControlNode;
+type VariablesTreeNode = StataVariableInfo | VariablesControlNode;
 
 const FILTER_SORT_CMD = 'stata._variablesFilterSort';
 let activeVariablesPanel: VariablesPanel | undefined;
@@ -43,7 +41,7 @@ export class VariablesPanel implements vscode.TreeDataProvider<VariablesTreeNode
     private _onDidChangeTreeData = new vscode.EventEmitter<VariablesTreeNode | undefined | void>();
     readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
 
-    private variables: StataVariable[] = [];
+    private variables: StataVariableInfo[] = [];
     private filterQuery = '';
     private sortMode: VariableSortMode = 'order';
     private retryTimer: ReturnType<typeof setTimeout> | null = null;

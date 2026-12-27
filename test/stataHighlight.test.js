@@ -30,7 +30,7 @@ test('a continuation line does not start with a command', () => {
 
 test('echoed commands are highlighted, including numbered block lines, and spaced apart', () => {
     const p = new OutputProcessor({
-        palette: { prompt: '<P>', cmd: '<C>', err: '<E>', errBg: '<E>', table: '<T>', dim: '<D>', bold: '', reset: '</>' },
+        palette: { prompt: '<P>', cmd: '<C>', err: '<E>', table: '<T>', dim: '<D>', bold: '', reset: '</>' },
         internalMarkers: ['/tmp/stata-vsc-x'],
         highlight: (code, start) => `[${start ? 'S' : 'c'}:${code}]`,
         spaceCommands: true,

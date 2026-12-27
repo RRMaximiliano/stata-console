@@ -217,7 +217,7 @@ test('browse export is capped in Stata, combines with if/in, and reports the tru
 
     assert.equal(lines('all').length, 51);
     assert.equal(count('all'), 20000);
-    assert.deepEqual(lines('ifonly').slice(0, 3), ['id,s', 'a1008,1008'.replace('a1008,1008', lines('ifonly')[1]), lines('ifonly')[2]]);
+    assert.equal(lines('ifonly')[0], 'id,s');
     assert.equal(lines('ifonly').length, 51);
     assert.equal(count('ifonly'), Math.floor(20000 / 7));
     // first 50 matches in sort order, not matches among the first 50 rows
@@ -271,7 +271,6 @@ async function openSession(t, settings = {}) {
             pythonPath: process.env.STATA_PYTHON || 'python3',
             stataDir: process.env.STATA_DIR || '/Applications/StataNow',
             edition: 'mp',
-            bridgePath: path.join(__dirname, '..', 'python', 'stata_bridge.py'),
         })
         : new ConsoleBackend(BIN);
     const term = new StataTerminal(backend);

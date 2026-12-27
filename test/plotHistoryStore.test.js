@@ -34,19 +34,19 @@ test('PlotHistoryStore makes history durable immediately and deduplicates by con
         const pngB = makeFakePng(0x22, 140); // exact same byte size, different content!
 
         fs.writeFileSync(sourceGraph, pngA);
-        const res1 = store.ingestFromGraphPanel(sourceGraph, tmpDir);
+        const res1 = store.ingest(sourceGraph);
         assert.equal(res1.status, 'added');
         assert.equal(res1.index, 0);
 
         // Overwrite source _graph.png immediately — history copy must remain intact with pngA bytes
         fs.writeFileSync(sourceGraph, pngA);
-        const dupRes = store.ingestFromGraphPanel(sourceGraph, tmpDir);
+        const dupRes = store.ingest(sourceGraph);
         assert.equal(dupRes.status, 'duplicate');
         assert.equal(store.getPlots().length, 1);
 
         // Different content of IDENTICAL file size must NOT be deduplicated
         fs.writeFileSync(sourceGraph, pngB);
-        const res2 = store.ingestFromGraphPanel(sourceGraph, tmpDir);
+        const res2 = store.ingest(sourceGraph);
         assert.equal(res2.status, 'added');
         assert.equal(store.getPlots().length, 2);
         assert.deepEqual(fs.readFileSync(store.getPlots()[0].historyPath), pngA);
@@ -54,7 +54,7 @@ test('PlotHistoryStore makes history durable immediately and deduplicates by con
 
         // Non-consecutive repeat (A after B) IS recorded
         fs.writeFileSync(sourceGraph, pngA);
-        const res3 = store.ingestFromGraphPanel(sourceGraph, tmpDir);
+        const res3 = store.ingest(sourceGraph);
         assert.equal(res3.status, 'added');
         assert.equal(store.getPlots().length, 3);
         assert.equal(store.getCurrentIndex(), 2);

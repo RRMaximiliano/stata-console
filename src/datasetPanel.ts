@@ -80,12 +80,8 @@ export class DatasetPanel implements vscode.TreeDataProvider<DatasetInfo> {
         const item = new vscode.TreeItem(element.key, vscode.TreeItemCollapsibleState.None);
         item.description = element.value;
         item.iconPath = new vscode.ThemeIcon(element.icon);
-        if (element.tooltip) {
-            item.tooltip = element.tooltip;
-        }
-        if (element.command) {
-            item.command = element.command;
-        }
+        item.tooltip = element.tooltip;
+        item.command = element.command;
         return item;
     }
 
