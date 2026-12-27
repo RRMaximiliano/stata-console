@@ -921,15 +921,42 @@ function expandIncludes(
  * Split SMCL document into logical lines, keeping multi-line `{...}` directives intact
  * when braces span across a newline.
  */
+const BLANK_LINE_RE = /[ \t]*\n/y;
+
+/**
+ * Braces that never close, or whose group would span a blank line, are literal
+ * text. Without this, one stray `{` in a help file joins every later line.
+ */
+function literalBraces(text: string): Set<number> {
+    const literal = new Set<number>();
+    const open: number[] = [];
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '{') {
+            open.push(i);
+        } else if (ch === '}') {
+            open.pop();
+        } else if (ch === '\n' && open.length > 0) {
+            BLANK_LINE_RE.lastIndex = i + 1;
+            if (BLANK_LINE_RE.test(text)) {
+                for (const pos of open.splice(0)) { literal.add(pos); }
+            }
+        }
+    }
+    for (const pos of open) { literal.add(pos); }
+    return literal;
+}
+
 function splitSmclLogicalLines(text: string): string[] {
     const lines: string[] = [];
+    const literal = literalBraces(text);
     let start = 0;
     let braceDepth = 0;
 
     for (let i = 0; i < text.length; i++) {
         const ch = text[i];
         if (ch === '{') {
-            braceDepth++;
+            if (!literal.has(i)) { braceDepth++; }
         } else if (ch === '}') {
             braceDepth = Math.max(0, braceDepth - 1);
         } else if (ch === '\n' && braceDepth === 0) {

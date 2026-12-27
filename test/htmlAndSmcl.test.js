@@ -201,3 +201,16 @@ test('a relative {browse} inside {opt} resolves against the help file, like one 
     assert.equal(links[0], links[1]);
     assert.match(links[0], /project[\\/]help[\\/]examples[\\/]demo\.do"$/);
 });
+
+test('a stray { in a help file is literal text and does not join the lines after it', () => {
+    const body = (s) => {
+        const html = smclToHtml(s, 'x.sthlp');
+        return html.slice(html.indexOf('<div class="smcl-body">'), html.indexOf('</body>'));
+    };
+    const doc = (word) => `{smcl}\n{pstd}\nUse a ${word} here.\n\n{synoptset 20}\n{synopt:{opt a}}desc{p_end}\n{p2colreset}\n\n{title:Next}\nText after.\n`;
+    const stray = body(doc('{ brace'));
+    assert.match(stray, /Use a \{ brace here\./);
+    assert.equal(stray.replace('{ brace', 'brace'), body(doc('brace')));
+    // A directive that really continues onto the next line is still one directive.
+    assert.match(body('{smcl}\n{pstd}\nSee {bf:two\nlines} here.\n'), /<strong>two\nlines<\/strong>/);
+});
