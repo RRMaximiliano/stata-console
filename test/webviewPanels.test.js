@@ -107,3 +107,24 @@ test('the Plots panel resends on ready only when the plots changed after its pag
     second.receive({ type: 'ready' });
     assert.deepEqual(second.posts.map((p) => [p.type, p.index, p.total]), [['plot', 1, 2]]);
 });
+
+test('a plot whose image file is gone keeps its place in the history instead of showing No plots', (t) => {
+    const dir = tempDir(t);
+    const store = new PlotHistoryStore();
+    const plots = new GraphPanel(dir, store);
+    t.after(() => plots.dispose());
+    const source = path.join(dir, '_graph.png');
+    for (const byte of [0x11, 0x22, 0x33]) {
+        fs.writeFileSync(source, png(byte));
+        store.ingest(source);
+    }
+    plots.showByIndex(2);
+    const panel = panels.at(-1);
+    panel.receive({ type: 'ready' });
+
+    fs.rmSync(store.getPlots()[2].historyPath);
+    store.deleteAt(0);
+    const last = panel.posts.at(-1);
+    assert.deepEqual([last.type, last.src, last.index, last.total, last.hasPrev], ['plot', '', 1, 2, true]);
+    assert.equal(panel.title, 'Plots (2 / 2)');
+});

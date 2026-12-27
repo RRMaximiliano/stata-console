@@ -7,6 +7,7 @@ import { type StataBackend } from './backend';
 import { InputAccumulator } from './inputAccumulator';
 import { LineEditor, parseInput, type InputEvent } from './lineEditor';
 import { OutputProcessor, type Palette } from './outputProcessor';
+import { isValidPlotBuffer } from './plotHistoryStore';
 import { cleanupStaleSessions, createSessionDir, removeSessionDir } from './sessionDir';
 import {
     BROWSE_RE,
@@ -46,6 +47,8 @@ function loadHighlight(): HighlightPalette | undefined {
     // ColorThemeKind: 1 Light, 4 HighContrastLight
     return kind === 1 || kind === 4 ? LIGHT_HIGHLIGHT : DARK_HIGHLIGHT;
 }
+
+const sha1 = (bytes: Buffer) => crypto.createHash('sha1').update(bytes).digest('hex');
 
 /** Stata's line width for a terminal this wide (Stata accepts 40-255; tables need 80). */
 export function linesizeFor(columns: number): number {
@@ -655,9 +658,13 @@ export class StataTerminal implements vscode.Pseudoterminal {
                 unsettled = true; // possibly still being written
                 break;
             }
+            let bytes: Buffer;
+            try { bytes = fs.readFileSync(file); } catch { continue; }
+            // A PNG without its end chunk is still being written. Its next write
+            // or the end of the batch sweeps it again.
+            if (!final && !isValidPlotBuffer(bytes)) { break; }
             this.emittedCaptures.add(name);
-            const hash = this.hashFile(file);
-            if (hash) { this.captureHashes.set(Number(m[1]), hash); }
+            this.captureHashes.set(Number(m[1]), sha1(bytes));
             this.graphEmitter.fire(file);
         }
         if (unsettled) { this.scheduleSweep(); }
@@ -668,17 +675,10 @@ export class StataTerminal implements vscode.Pseudoterminal {
         if (stat.size <= 100 || stat.mtimeMs === this.lastFallbackMtime) { return; }
         this.lastFallbackMtime = stat.mtimeMs;
         // The graph an inline capture of this same run already showed is not new.
-        const hash = this.hashFile(this.graphPath);
+        let hash: string | undefined;
+        try { hash = sha1(fs.readFileSync(this.graphPath)); } catch { /* compare nothing */ }
         if (runId !== undefined && hash && hash === this.captureHashes.get(runId)) { return; }
         this.graphEmitter.fire(this.graphPath);
-    }
-
-    private hashFile(file: string): string | undefined {
-        try {
-            return crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex');
-        } catch {
-            return undefined;
-        }
     }
 
     private readMeta(): { obs: number; vars: number; filename: string; label: string } {

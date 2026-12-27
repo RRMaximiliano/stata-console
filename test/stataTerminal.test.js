@@ -326,3 +326,19 @@ test('the working directory change is quiet and uses a forward-slash path', () =
     backend.fire('output', '. quietly cd `"C:/Users/me/proj"\'\n');
     assert.ok(!plain().includes('quietly cd'));
 });
+
+test('a capture PNG still being written is picked up once complete, not dropped', () => {
+    const { term, state } = setup();
+    const file = path.join(term.tempDir, '_cap_1_1.png');
+    const old = new Date(Date.now() - 5000);
+    const magic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const iend = Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+    fs.writeFileSync(file, Buffer.concat([magic, Buffer.alloc(300, 1)]));
+    fs.utimesSync(file, old, old);
+    term.sweepGraphs(false);
+    assert.deepEqual(state.graphs, []);
+    fs.writeFileSync(file, Buffer.concat([magic, Buffer.alloc(300, 1), iend]));
+    fs.utimesSync(file, old, old);
+    term.sweepGraphs(false);
+    assert.deepEqual(state.graphs, ['_cap_1_1.png']);
+});

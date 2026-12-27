@@ -8,6 +8,7 @@ type GraphWebviewPayload =
     | { type: 'empty' }
     | {
         type: 'plot';
+        /** Empty when the plot's image file is gone. */
         src: string;
         index: number;
         total: number;
@@ -186,8 +187,17 @@ export class GraphPanel {
         const plots = this.store.getPlots();
         const currentIndex = this.store.getCurrentIndex();
         const current = this.store.getCurrentPlot();
-        if (!current || currentIndex < 0 || plots.length === 0 || !fs.existsSync(current.historyPath)) {
+        if (!current || currentIndex < 0 || plots.length === 0) {
             return { type: 'empty' };
+        }
+        const position = {
+            index: currentIndex,
+            total: plots.length,
+            hasPrev: currentIndex > 0,
+            hasNext: currentIndex < plots.length - 1,
+        };
+        if (!fs.existsSync(current.historyPath)) {
+            return { type: 'plot', src: '', ...position };
         }
 
         // Always build Windows-safe URI through webview.asWebviewUri(vscode.Uri.file(...))
@@ -196,14 +206,7 @@ export class GraphPanel {
         const sep = rawUri.includes('?') ? '&' : '?';
         const cacheBustedSrc = `${rawUri}${sep}v=${encodeURIComponent(current.hash.slice(0, 12))}_${Date.now()}`;
 
-        return {
-            type: 'plot',
-            src: cacheBustedSrc,
-            index: currentIndex,
-            total: plots.length,
-            hasPrev: currentIndex > 0,
-            hasNext: currentIndex < plots.length - 1,
-        };
+        return { type: 'plot', src: cacheBustedSrc, ...position };
     }
 
     private syncWebview(reveal: boolean): void {
@@ -351,6 +354,13 @@ button.active-mode { border-color: var(--focus); font-weight: 600; }
     border-radius: 4px;
     overflow: hidden;
 }
+.missing-note {
+    display: none;
+    padding: 24px;
+    color: var(--muted);
+    text-align: center;
+}
+.missing-note.active { display: block; }
 .plot-frame.light-paper {
     background: #ffffff;
 }
@@ -401,6 +411,7 @@ img#plotImg {
             <div class="plot-frame" id="plotFrame">
                 <img id="plotImg" alt="Stata plot" />
             </div>
+            <div class="missing-note" id="missingNote">The image file for this plot is no longer available.</div>
         </div>
     </div>
 </div>
@@ -422,6 +433,7 @@ img#plotImg {
     const saveBtn = document.getElementById('saveBtn');
     const viewport = document.getElementById('viewport');
     const plotFrame = document.getElementById('plotFrame');
+    const missingNote = document.getElementById('missingNote');
     const plotImg = document.getElementById('plotImg');
 
     let fitMode = true;
@@ -544,7 +556,15 @@ img#plotImg {
         prevBtn.disabled = !payload.hasPrev;
         nextBtn.disabled = !payload.hasNext;
         plotImg.alt = 'Plot ' + (idx + 1);
-        plotImg.src = payload.src;
+        const missing = payload.src === '';
+        missingNote.classList.toggle('active', missing);
+        plotFrame.style.display = missing ? 'none' : '';
+        saveBtn.disabled = missing;
+        if (missing) {
+            plotImg.removeAttribute('src');
+        } else {
+            plotImg.src = payload.src;
+        }
         updateZoomStyles();
     }
 
