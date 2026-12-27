@@ -443,7 +443,7 @@ export function resolveBrowseTarget(
     return { kind: 'blocked' };
 }
 
-function renderAbbrevOption(spec: string, state: ParseState): string {
+function renderAbbrevOption(spec: string, state: ParseState, currentFilePath?: string): string {
     // Handles `{opt nocons:tant}` or `{opt l:evel(#)}` where prefix before `:` is underlined minimum abbreviation
     const parenIdx = spec.indexOf('(');
     const head = parenIdx >= 0 ? spec.slice(0, parenIdx) : spec;
@@ -452,9 +452,9 @@ function renderAbbrevOption(spec: string, state: ParseState): string {
     if (colonIdx >= 0) {
         const prefix = head.slice(0, colonIdx);
         const suffix = head.slice(colonIdx + 1);
-        return `<code class="smcl-opt"><span class="smcl-ul">${processSmcl(prefix, state)}</span>${processSmcl(suffix + tail, state)}</code>`;
+        return `<code class="smcl-opt"><span class="smcl-ul">${processSmcl(prefix, state, currentFilePath)}</span>${processSmcl(suffix + tail, state, currentFilePath)}</code>`;
     }
-    return `<code class="smcl-opt">${processSmcl(spec, state)}</code>`;
+    return `<code class="smcl-opt">${processSmcl(spec, state, currentFilePath)}</code>`;
 }
 
 function renderHelpAnchorTag(
@@ -532,7 +532,7 @@ function renderDirective(d: SmclDirective, state: ParseState, currentFilePath?: 
         case 'cmd':
             return `<code class="smcl-cmd">${processSmcl(d.arg, state, currentFilePath)}</code>`;
         case 'opt':
-            return renderAbbrevOption(d.arg, state);
+            return renderAbbrevOption(d.arg, state, currentFilePath);
         case 'inp':
         case 'input':
             return `<code class="smcl-inp">${processSmcl(d.arg, state, currentFilePath)}</code>`;
@@ -578,7 +578,7 @@ function renderDirective(d: SmclDirective, state: ParseState, currentFilePath?: 
                 const linkHtml = renderHelpAnchorTag(topicSpec, `<em>${display}</em>`, '', 'help ');
                 return `<code class="smcl-opt">${optHtml}(${linkHtml})${escapeHtml(trailing)}</code>`;
             }
-            return renderAbbrevOption(d.arg, state);
+            return renderAbbrevOption(d.arg, state, currentFilePath);
         }
 
         case 'title':
