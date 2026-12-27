@@ -175,15 +175,17 @@ export class PyStataBackend extends BaseBackend {
     }
 
     execute(commands: string[]): number {
-        const id = ++this.nextBatchId;
+        // A refused batch throws: the process may still be alive, so an error
+        // event alone would leave the caller waiting for a `done` that never comes.
         if (this.stopping || this.startupFailed) {
-            this.fire('error', new Error('PyStata is stopping or failed to initialize. Restart the Stata console.'));
-        } else if (commands.some((command) => /[\r\n]/.test(command))) {
-            this.fire('error', new Error('PyStata batches require single-line Stata commands. Use a do-file for multiple lines.'));
-        } else {
-            this.pending.push({ type: 'run', id, commands: [...commands] });
-            this.flushPending();
+            throw new Error('PyStata is stopping or failed to initialize. Restart the Stata console.');
         }
+        if (commands.some((command) => /[\r\n]/.test(command))) {
+            throw new Error('PyStata batches require single-line Stata commands. Use a do-file for multiple lines.');
+        }
+        const id = ++this.nextBatchId;
+        this.pending.push({ type: 'run', id, commands: [...commands] });
+        this.flushPending();
         return id;
     }
 

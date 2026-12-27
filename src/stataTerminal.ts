@@ -475,6 +475,7 @@ export class StataTerminal implements vscode.Pseudoterminal {
         } catch (err) {
             this.out(`${C.err}${(err as Error).message}${C.reset}\r\n`);
             this.cleanupFiles(batch.files);
+            if (this.batches.size === 0) { this.showPrompt(); }
             return -1;
         }
         if (!this.backend.isRunning()) {

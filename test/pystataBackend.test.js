@@ -185,3 +185,16 @@ test('backend reports spawn failure once and suppresses ready during shutdown', 
     stopping.proc.emit('close', 0);
     assert.deepEqual(stopping.errors, []);
 });
+
+test('a refused batch throws instead of waiting for a done that never comes', () => {
+    const fake = fakeBackend();
+    fake.backend.start('/tmp');
+    fake.control({ type: 'ready' });
+    assert.throws(() => fake.backend.execute(['quietly cd "/a\nb"']), /single-line/);
+    assert.equal(fake.backend.execute(['display 1']), 1, 'a refused batch does not use up an id');
+    fake.control({ type: 'init_error', message: 'Check the Stata license' });
+    assert.throws(() => fake.backend.execute(['display 2']), /failed to initialize/);
+    assert.equal(fake.backend.isRunning(), true, 'the process is still alive while it shuts down');
+    assert.deepEqual(fake.writes.map(({ id }) => id), [1]);
+    fake.backend.dispose();
+});
