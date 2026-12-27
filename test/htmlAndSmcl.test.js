@@ -191,3 +191,13 @@ test('webview CSP allows only nonce scripts, extension or inline styles, and ima
         "default-src 'none'; img-src vscode-resource:; style-src vscode-resource: 'unsafe-inline'; script-src 'nonce-abc';");
     assert.match(createNonce(), /^[A-Za-z0-9+/=]+$/, 'nonces are base64, so they need no HTML escaping');
 });
+
+test('a relative {browse} inside {opt} resolves against the help file, like one outside it', () => {
+    const html = smclToHtml('{smcl}\n{pstd}See {opt {browse examples/demo.do}} or {browse examples/demo.do}.{p_end}\n', 'x.sthlp', {
+        currentFilePath: '/project/help/x.sthlp',
+    });
+    const links = html.match(/data-local-file="[^"]+"/g) ?? [];
+    assert.equal(links.length, 2);
+    assert.equal(links[0], links[1]);
+    assert.match(links[0], /project[\\/]help[\\/]examples[\\/]demo\.do"$/);
+});

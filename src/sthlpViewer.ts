@@ -15,6 +15,12 @@ import {
 let currentPanel: vscode.WebviewPanel | undefined;
 let currentPreviewFilePath = '';
 
+/** Same file? Case matters only on Linux, whose file systems are case-sensitive by default. */
+function samePath(a: string, b: string): boolean {
+    const [x, y] = [path.resolve(a), path.resolve(b)];
+    return process.platform === 'linux' ? x === y : x.toLowerCase() === y.toLowerCase();
+}
+
 function isSthlpFileName(fileName: string): boolean {
     return /\.(?:sthlp|hlp)$/i.test(fileName);
 }
@@ -300,7 +306,7 @@ export function registerSthlpViewer(context: vscode.ExtensionContext): void {
             if (
                 currentPanel &&
                 currentPreviewFilePath &&
-                path.resolve(doc.uri.fsPath).toLowerCase() === path.resolve(currentPreviewFilePath).toLowerCase()
+                samePath(doc.uri.fsPath, currentPreviewFilePath)
             ) {
                 renderFileIntoPanel(currentPanel, currentPreviewFilePath);
             }

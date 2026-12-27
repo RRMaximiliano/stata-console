@@ -168,6 +168,7 @@ async function applyStataDiagnostic(event: StataErrorEvent): Promise<void> {
 }
 
 let consoleStarting: Promise<StataTerminal | undefined> | undefined;
+let consoleCloseListener: vscode.Disposable | undefined;
 
 /**
  * Open the console if needed. Concurrent callers share one startup and one terminal.
@@ -267,12 +268,14 @@ async function createConsole(startDir?: string): Promise<StataTerminal | undefin
     statusBarItem.tooltip = `Stata Console — ${backend.label}`;
     vscode.commands.executeCommand('setContext', 'stata.consoleActive', true);
 
+    consoleCloseListener?.dispose();
     const disposable = vscode.window.onDidCloseTerminal((t) => {
         if (t === term) {
             teardownConsole(term);
             disposable.dispose();
         }
     });
+    consoleCloseListener = disposable;
 
     term.show();
     updateStataTerminalFocus();
@@ -548,6 +551,7 @@ export function activate(context: vscode.ExtensionContext) {
 }
 
 export function deactivate() {
+    consoleCloseListener?.dispose();
     graphPanel?.dispose();
     dataPanel?.dispose();
     datasetPanel?.dispose();
