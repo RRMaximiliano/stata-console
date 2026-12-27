@@ -119,8 +119,6 @@ export class DataPanel {
     --input-border: var(--vscode-input-border, var(--border));
     --input-placeholder: var(--vscode-input-placeholderForeground);
     --warn-fg: var(--vscode-editorWarning-foreground, var(--fg));
-    --badge-bg: var(--vscode-badge-background);
-    --badge-fg: var(--vscode-badge-foreground);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
@@ -385,7 +383,7 @@ ${STATA_SORT_SCRIPT}
         if (q) {
             const cache = ensureSearchCache();
             for (let i = 0; i < rows.length; i++) {
-                if (cache[i].indexOf(q) !== -1 || String(i + 1).indexOf(q) !== -1) {
+                if (cache[i].indexOf(q) !== -1 || String(i + 1) === q) {
                     indices.push(i);
                 }
             }
