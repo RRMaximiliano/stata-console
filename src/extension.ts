@@ -1,5 +1,4 @@
 import * as vscode from 'vscode';
-import * as fs from 'fs';
 import * as path from 'path';
 import { StataTerminal, type RunTarget, type StataErrorEvent } from './stataTerminal';
 import { GraphPanel } from './graphPanel';
@@ -16,6 +15,8 @@ import { StataDefinitionProvider } from './definitionProvider';
 import { getStataPathDiagnostics, getBackendDiagnostics, resolveBackend, type BackendDiagnostics } from './config';
 import type { StataPathDiagnostics } from './stataPathResolver';
 import { registerSthlpViewer } from './sthlpViewer';
+import { crossPlatformBasename } from './htmlUtils';
+import { stripLineComment } from './stataCode';
 
 let stataTerminal: StataTerminal | undefined;
 let terminal: vscode.Terminal | undefined;
@@ -31,16 +32,6 @@ let datasetPanel: DatasetPanel;
 let variablesPanel: VariablesPanel;
 let storedResultsPanel: StoredResultsPanel;
 let plotsListPanel: PlotsListPanel;
-let datasetVariables: string[] = [];
-
-function readVariableNames(varsPath: string): string[] {
-    try {
-        return fs.readFileSync(varsPath, 'utf-8').split(/\r?\n/).slice(1)
-            .map((line) => line.split('\t')[0]).filter(Boolean);
-    } catch {
-        return [];
-    }
-}
 
 function updateStataTerminalFocus(): void {
     void vscode.commands.executeCommand('setContext', 'stata.terminalFocused',
@@ -117,11 +108,6 @@ function fileTarget(editor: vscode.TextEditor): RunTarget {
     };
 }
 
-/** Command text without a trailing `//` comment, for comparing echoed and document lines. */
-function commandText(text: string): string {
-    return text.replace(/(^|\s)\/\/.*$/, '').trim();
-}
-
 /**
  * Stata reports no line numbers, so find the echoed command in the document:
  * first inside the executed range, then anywhere in the file.
@@ -137,13 +123,13 @@ function findTargetLine(doc: vscode.TextDocument, errorLines: string[], target: 
         if (!cmdMatch) {
             continue;
         }
-        const cmd = commandText(cmdMatch[1]);
+        const cmd = stripLineComment(cmdMatch[1]);
         if (!cmd) {
             continue;
         }
         for (const [from, to] of ranges) {
             for (let i = from; i <= to; i++) {
-                if (commandText(doc.lineAt(i).text) === cmd) {
+                if (stripLineComment(doc.lineAt(i).text) === cmd) {
                     return i;
                 }
             }
@@ -235,12 +221,10 @@ async function createConsole(startDir?: string): Promise<StataTerminal | undefin
 
     session.onDidUpdateVariables((meta) => {
         datasetPanel.update(meta);
-        const varsPath = path.join(session.tempDir, '_vars.tsv');
-        variablesPanel.refreshFromFile(varsPath);
-        datasetVariables = readVariableNames(varsPath);
+        variablesPanel.refreshFromFile(path.join(session.tempDir, '_vars.tsv'));
         if (meta.obs > 0) {
             const name = meta.filename
-                ? meta.filename.replace(/^.*[/\\]/, '').replace(/\.dta$/i, '')
+                ? crossPlatformBasename(meta.filename).replace(/\.dta$/i, '')
                 : 'data';
             statusBarItem.text = `$(database) ${name} (${meta.obs.toLocaleString()} × ${meta.vars})`;
             statusBarItem.tooltip = `${meta.filename || 'Current dataset'}\n${meta.obs.toLocaleString()} observations, ${meta.vars} variables${meta.label ? '\n' + meta.label : ''}`;
@@ -309,7 +293,6 @@ function teardownConsole(term: vscode.Terminal): void {
     dataPanel = undefined;
     datasetPanel.update();
     variablesPanel.refreshFromFile('');
-    datasetVariables = [];
     storedResultsPanel.refreshFromFile('');
     plotsListPanel.clear();
     diagnosticCollection.clear();
@@ -540,7 +523,7 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(
         vscode.languages.registerCompletionItemProvider(
             { language: 'stata' },
-            new StataCompletionProvider(() => datasetVariables),
+            new StataCompletionProvider(() => variablesPanel.variableNames),
             '$', '`', '{',
         ),
         vscode.languages.registerHoverProvider(

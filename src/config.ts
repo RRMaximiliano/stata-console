@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as os from 'os';
-import * as path from 'path';
 import { execFile, execFileSync } from 'child_process';
 import {
     type ResolverEnvironment,
@@ -13,11 +12,13 @@ import {
     resolveStataInstallDir,
     editionFromExecutable,
     expandUserPath,
+    hasPyStata,
     editionOrder,
 } from './stataPathResolver';
 import type { BackendKind, StataBackend } from './backend';
 import { ConsoleBackend } from './stataProcess';
 import { PyStataBackend } from './pystataBackend';
+import { crossPlatformBasename } from './htmlUtils';
 
 function createResolverEnvironment(): ResolverEnvironment {
     return {
@@ -157,7 +158,7 @@ export async function discoverPython(
     activeEnvironment = activePythonPath,
 ): Promise<PythonDiscovery> {
     const check = async (candidate: string): Promise<PythonInterpreter | undefined> => {
-        const name = candidate.replace(/\\/g, '/').split('/').pop() ?? '';
+        const name = crossPlatformBasename(candidate);
         const python = await probe(candidate, platform === 'win32' && /^py(?:\.exe)?$/i.test(name) ? ['-3'] : []);
         return python && (platform !== 'win32' || python.bits === 64) ? python : undefined;
     };
@@ -200,7 +201,7 @@ export async function getBackendDiagnostics(): Promise<BackendDiagnostics> {
     const env = createResolverEnvironment();
     const configuredBackend = config.get<string>('backend', 'auto');
     const { backend, stataPath, installDir } = selectStata(config, env);
-    const pystataExists = !!installDir && env.isDirectory(path.join(installDir, 'utilities', 'pystata'));
+    const pystataExists = !!installDir && hasPyStata(installDir, env);
     const discovery = await discoverPython(config.get<string>('pythonPath', ''));
     return { configuredBackend, backend, stataPath, installDir, pystataExists, ...discovery };
 }
@@ -213,7 +214,7 @@ function findPyStataCapable(edition: string, env: ResolverEnvironment): string |
     const diagnostics = getResolverDiagnostics('', edition, env);
     return [...diagnostics.pathMatches, ...diagnostics.existingCandidates].find((candidate) => {
         const dir = resolveStataInstallDir(candidate, env);
-        return !!dir && env.isDirectory(path.join(dir, 'utilities', 'pystata'));
+        return !!dir && hasPyStata(dir, env);
     });
 }
 
@@ -252,7 +253,7 @@ export async function resolveBackend(): Promise<BackendResolution> {
     if (backend === 'console') {
         return stataPath ? { backend: new ConsoleBackend(stataPath) } : { error: getStataPathHelp() };
     }
-    if (!installDir || !env.isDirectory(path.join(installDir, 'utilities', 'pystata'))) {
+    if (!installDir || !hasPyStata(installDir, env)) {
         return { error: `${env.platform === 'win32' ? 'Stata 17+ required for Windows.' : 'PyStata requires Stata 17+.'} Could not find utilities/pystata${installDir ? ` in ${installDir}` : ''}. Set stata.installDir to the Stata installation directory (not the .app or executable).` };
     }
     const { python, error } = await discoverPython(config.get<string>('pythonPath', ''));

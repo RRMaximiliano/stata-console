@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { highlightStata } = require('../out/stataHighlight.js');
+const { DARK_HIGHLIGHT, hexToAnsi, highlightStata } = require('../out/stataHighlight.js');
 const { OutputProcessor } = require('../out/outputProcessor.js');
 require('./helpers/fakeVscode.js').install();
 const { linesizeFor } = require('../out/stataTerminal.js');
@@ -50,4 +50,10 @@ test('Stata linesize follows the terminal width within Stata limits', () => {
     assert.equal(linesizeFor(120), 119);
     assert.equal(linesizeFor(60), 80);
     assert.equal(linesizeFor(400), 255);
+});
+
+test('hexToAnsi converts #RRGGBB and turns a malformed setting into 0 instead of NaN', () => {
+    assert.equal(hexToAnsi('#569CD6'), '\x1b[38;2;86;156;214m');
+    assert.equal(hexToAnsi('zz0000'), '\x1b[38;2;0;0;0m');
+    assert.equal(DARK_HIGHLIGHT.command, hexToAnsi('#569CD6'));
 });

@@ -17,17 +17,9 @@ import {
     rewriteCode,
     stataPathText,
     stataQuote,
+    stripLineComment,
 } from './stataCode';
-import { DARK_HIGHLIGHT, LIGHT_HIGHLIGHT, highlightStata, type HighlightPalette } from './stataHighlight';
-
-/** Convert hex color (#RRGGBB) to ANSI 24-bit escape code */
-function hexToAnsi(hex: string): string {
-    const h = hex.replace('#', '');
-    const r = parseInt(h.substring(0, 2), 16) || 0;
-    const g = parseInt(h.substring(2, 4), 16) || 0;
-    const b = parseInt(h.substring(4, 6), 16) || 0;
-    return `\x1b[38;2;${r};${g};${b}m`;
-}
+import { DARK_HIGHLIGHT, LIGHT_HIGHLIGHT, hexToAnsi, highlightStata, type HighlightPalette } from './stataHighlight';
 
 /** Read console colors from user settings, with defaults */
 function loadColors(): Palette {
@@ -359,7 +351,7 @@ export class StataTerminal implements vscode.Pseudoterminal {
                 const browse = result.code.trim().match(BROWSE_RE);
                 this.executionEmitter.fire('interactive');
                 if (browse) {
-                    this.handleBrowse(this.stripComment(browse[2]));
+                    this.handleBrowse(stripLineComment(browse[2]));
                 } else {
                     this.runInteractive([result.code], { cmd: result.code, lines: 1 });
                 }
@@ -409,11 +401,6 @@ export class StataTerminal implements vscode.Pseudoterminal {
             browseHelper: this.browseHelper,
             graphHelper: this.graphHelper,
         });
-    }
-
-    private stripComment(text: string): string {
-        const i = text.search(/(?:^|\s)\/\//);
-        return (i === -1 ? text : text.slice(0, i)).trim();
     }
 
     // --- Browse ---
@@ -632,15 +619,17 @@ export class StataTerminal implements vscode.Pseudoterminal {
         // Events are only a hint: the file name can be missing (Windows) and
         // events can repeat, so each debounced event rescans the directory.
         try {
-            this.dirWatcher = fs.watch(this.tempDir, () => {
-                if (this.graphDebounce) { clearTimeout(this.graphDebounce); }
-                this.graphDebounce = setTimeout(() => {
-                    this.graphDebounce = null;
-                    this.sweepGraphs(false);
-                }, GRAPH_DEBOUNCE_MS);
-            });
+            this.dirWatcher = fs.watch(this.tempDir, () => this.scheduleSweep());
             this.dirWatcher.on('error', () => { /* best-effort */ });
         } catch { /* ignore — graphs are still picked up when a batch finishes */ }
+    }
+
+    private scheduleSweep(): void {
+        if (this.graphDebounce) { clearTimeout(this.graphDebounce); }
+        this.graphDebounce = setTimeout(() => {
+            this.graphDebounce = null;
+            this.sweepGraphs(false);
+        }, GRAPH_DEBOUNCE_MS);
     }
 
     /**
@@ -671,13 +660,7 @@ export class StataTerminal implements vscode.Pseudoterminal {
             if (hash) { this.captureHashes.set(Number(m[1]), hash); }
             this.graphEmitter.fire(file);
         }
-        if (unsettled) {
-            if (this.graphDebounce) { clearTimeout(this.graphDebounce); }
-            this.graphDebounce = setTimeout(() => {
-                this.graphDebounce = null;
-                this.sweepGraphs(false);
-            }, GRAPH_DEBOUNCE_MS);
-        }
+        if (unsettled) { this.scheduleSweep(); }
 
         if (!final) { return; }
         let stat: fs.Stats;

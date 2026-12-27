@@ -15,10 +15,16 @@ export interface HighlightPalette {
     reset: string;
 }
 
-const fg = (hex: string) => {
+/** ANSI 24-bit foreground escape for a `#RRGGBB` color; invalid parts become 0. */
+export function hexToAnsi(hex: string): string {
     const h = hex.replace('#', '');
-    return `\x1b[38;2;${parseInt(h.slice(0, 2), 16)};${parseInt(h.slice(2, 4), 16)};${parseInt(h.slice(4, 6), 16)}m`;
-};
+    const r = parseInt(h.substring(0, 2), 16) || 0;
+    const g = parseInt(h.substring(2, 4), 16) || 0;
+    const b = parseInt(h.substring(4, 6), 16) || 0;
+    return `\x1b[38;2;${r};${g};${b}m`;
+}
+
+const fg = hexToAnsi;
 
 /** VS Code Dark+ editor colors. */
 export const DARK_HIGHLIGHT: HighlightPalette = {

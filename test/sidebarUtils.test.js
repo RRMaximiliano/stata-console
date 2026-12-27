@@ -107,3 +107,27 @@ test('formatStoredResultValue formats scalars cleanly without trailing-zero nois
     assert.equal(formatStoredResultValue('.a', true), '.a');
     assert.equal(formatStoredResultValue('', false), '(empty)');
 });
+
+test('completion variable names skip a half-written last line and catch up on retry', async (t) => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    require('./helpers/fakeVscode.js').install();
+    const { VariablesPanel } = require('../out/variablesPanel.js');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stata-vars-test-'));
+    const panel = new VariablesPanel();
+    t.after(() => { panel.dispose(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+    const varsPath = path.join(dir, '_vars.tsv');
+    const header = 'name\ttype\tformat\tlabel\n';
+    fs.writeFileSync(varsPath, `${header}price\tint\t%8.0gc\tPrice\nmpg\tint\t%8.0`);
+    panel.refreshFromFile(varsPath);
+    assert.deepEqual(panel.variableNames, ['price']);
+
+    fs.writeFileSync(varsPath, `${header}price\tint\t%8.0gc\tPrice\nmpg\tint\t%8.0g\tMileage\n`);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.deepEqual(panel.variableNames, ['price', 'mpg']);
+
+    panel.refreshFromFile('');
+    assert.deepEqual(panel.variableNames, []);
+});
