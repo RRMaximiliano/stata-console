@@ -8,8 +8,10 @@ const {
     crossPlatformBasename,
     escapeHtml,
     escapeMarkdown,
+    isWebviewMessage,
     sanitizeExternalUrl,
     serializeJsonForHtml,
+    webviewCsp,
 } = require('../out/htmlUtils.js');
 
 const {
@@ -170,4 +172,22 @@ test('smclToHtml renders real Stata regress.sthlp cleanly when installed locally
     const openTables = (html.match(/<table\b/g) || []).length;
     const closeTables = (html.match(/<\/table>/g) || []).length;
     assert.equal(openTables, closeTables);
+});
+
+test('webview messages need a string type, from the allowed set when one is given', () => {
+    assert.equal(isWebviewMessage({ type: 'ready' }), true);
+    for (const bad of [null, undefined, 'ready', 1, {}, { type: 3 }]) {
+        assert.equal(isWebviewMessage(bad), false);
+    }
+    const allowed = new Set(['prev', 'next']);
+    assert.equal(isWebviewMessage({ type: 'next' }, allowed), true);
+    assert.equal(isWebviewMessage({ type: 'clear' }, allowed), false);
+});
+
+test('webview CSP allows only nonce scripts, extension or inline styles, and images on request', () => {
+    assert.equal(webviewCsp('vscode-resource:', 'N0nce+/='),
+        "default-src 'none'; style-src vscode-resource: 'unsafe-inline'; script-src 'nonce-N0nce+/=';");
+    assert.equal(webviewCsp('vscode-resource:', 'abc', true),
+        "default-src 'none'; img-src vscode-resource:; style-src vscode-resource: 'unsafe-inline'; script-src 'nonce-abc';");
+    assert.match(createNonce(), /^[A-Za-z0-9+/=]+$/, 'nonces are base64, so they need no HTML escaping');
 });
