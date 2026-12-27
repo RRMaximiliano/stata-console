@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 
 const {
     compareStataValues,
+    STATA_SORT_SCRIPT,
     detectNumericColumns,
     getStataMissingRank,
     isStataMissingToken,
@@ -65,6 +66,9 @@ test('parseStrictNumber and detectNumericColumns reject partial numbers like ISO
     assert.deepEqual(detectNumericColumns(headers, rows), [true, false, false, true]);
 });
 
+// The Data Viewer webview runs this source, so it is held to the same tests.
+const webviewCompare = new Function(`${STATA_SORT_SCRIPT}\nreturn compareStataValues;`)();
+
 test('compareStataValues sorts numeric strings numerically and always places Stata missing values last', () => {
     assert.equal(isStataMissingToken('.'), true);
     assert.equal(isStataMissingToken('.a'), true);
@@ -73,18 +77,22 @@ test('compareStataValues sorts numeric strings numerically and always places Sta
     assert.ok(getStataMissingRank('.') < getStataMissingRank('.a'));
     assert.ok(getStataMissingRank('.a') < getStataMissingRank('.z'));
 
-    const raw = ['10', '.', '.z', '-3.5', '2', '', '.a', '1e2'];
-    const asc = raw.slice().sort((a, b) => compareStataValues(a, b, true));
-    assert.deepEqual(asc, ['-3.5', '2', '10', '1e2', '', '.', '.a', '.z']);
+    for (const compare of [compareStataValues, webviewCompare]) {
+        const raw = ['10', '.', '.z', '-3.5', '2', '', '.a', '1e2'];
+        const asc = raw.slice().sort((a, b) => compare(a, b, true));
+        assert.deepEqual(asc, ['-3.5', '2', '10', '1e2', '', '.', '.a', '.z']);
 
-    const desc = raw.slice().sort((a, b) => compareStataValues(a, b, false));
-    assert.deepEqual(desc, ['1e2', '10', '2', '-3.5', '', '.', '.a', '.z']);
+        const desc = raw.slice().sort((a, b) => compare(a, b, false));
+        assert.deepEqual(desc, ['1e2', '10', '2', '-3.5', '', '.', '.a', '.z']);
+    }
 });
 
 test('compareStataValues sorts strings and ISO dates properly without parseFloat prefix bugs', () => {
-    const dates = ['2024-10-29', '.', '2024-02-01', '2023-12-31'];
-    const asc = dates.slice().sort((a, b) => compareStataValues(a, b, true));
-    assert.deepEqual(asc, ['2023-12-31', '2024-02-01', '2024-10-29', '.']);
+    for (const compare of [compareStataValues, webviewCompare]) {
+        const dates = ['2024-10-29', '.', '2024-02-01', '2023-12-31', 'Buick', 'amc', 'AMC'];
+        const asc = dates.slice().sort((a, b) => compare(a, b, true));
+        assert.deepEqual(asc, ['2023-12-31', '2024-02-01', '2024-10-29', 'AMC', 'amc', 'Buick', '.']);
+    }
 });
 
 test('prepareCsvTable normalizes row widths and computes truncation metadata', () => {
@@ -136,4 +144,13 @@ test('prepareCsvTable parses real Stata sysuse auto export delimited output when
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+});
+
+test('the Data Viewer webview script includes the shared sort and parses', () => {
+    require('./helpers/fakeVscode.js').install();
+    const { DataPanel } = require('../out/dataPanel.js');
+    const html = DataPanel.prototype.getShellHtml.call({}, { cspSource: 'vscode-resource:' }, { type: 'empty' });
+    const script = html.match(/<script nonce="[^"]+">([\s\S]*)<\/script>/)[1];
+    assert.ok(script.includes(STATA_SORT_SCRIPT));
+    assert.doesNotThrow(() => new Function(script));
 });

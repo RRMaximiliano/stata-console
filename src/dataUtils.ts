@@ -263,3 +263,15 @@ export function prepareCsvTable(content: string, rowLimit: number, totalObsHint?
         shapeKey,
     };
 }
+
+/**
+ * The sort above as script source for the Data Viewer webview, so the viewer
+ * runs the same code the tests check instead of a hand-written copy.
+ */
+export const STATA_SORT_SCRIPT = [
+    `const STRICT_NUMBER_RE = ${STRICT_NUMBER_RE};`,
+    `const EXTENDED_MISSING_RE = ${EXTENDED_MISSING_RE};`,
+    getStataMissingRank.toString(),
+    parseStrictNumber.toString(),
+    compareStataValues.toString(),
+].join('\n');

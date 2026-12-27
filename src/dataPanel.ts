@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import { createNonce, escapeHtml, serializeJsonForHtml } from './htmlUtils';
-import { prepareCsvTable } from './dataUtils';
+import { STATA_SORT_SCRIPT, prepareCsvTable } from './dataUtils';
 
 type DataViewerPayload =
     | { type: 'empty' }
@@ -332,8 +332,6 @@ tbody tr.spacer-row td {
     const CHAR_PX = 8.2;
     const MIN_COL_PX = 68;
     const MAX_COL_PX = 320;
-    const STRICT_NUMBER_RE = /^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?$/;
-    const EXT_MISSING_RE = /^\\.[a-z]$/;
 
     const emptyState = document.getElementById('emptyState');
     const viewerRoot = document.getElementById('viewerRoot');
@@ -387,48 +385,8 @@ tbody tr.spacer-row td {
         });
     }
 
-    function getMissingRank(val) {
-        const t = val.trim();
-        if (t === '') return 0;
-        if (t === '.') return 1;
-        if (EXT_MISSING_RE.test(t)) return 2 + (t.charCodeAt(1) - 97);
-        return -1;
-    }
-
-    function parseStrictNum(val) {
-        const t = val.trim();
-        if (!STRICT_NUMBER_RE.test(t)) return null;
-        const n = Number(t);
-        return Number.isFinite(n) ? n : null;
-    }
-
-    function compareStata(a, b, asc) {
-        const ma = getMissingRank(a);
-        const mb = getMissingRank(b);
-        if (ma >= 0 || mb >= 0) {
-            if (ma >= 0 && mb >= 0) return ma - mb;
-            return ma >= 0 ? 1 : -1;
-        }
-        const na = parseStrictNum(a);
-        const nb = parseStrictNum(b);
-        let cmp;
-        if (na !== null && nb !== null) {
-            cmp = na < nb ? -1 : na > nb ? 1 : 0;
-        } else if (na !== null) {
-            cmp = -1;
-        } else if (nb !== null) {
-            cmp = 1;
-        } else {
-            const la = a.toLowerCase();
-            const lb = b.toLowerCase();
-            if (la !== lb) {
-                cmp = la < lb ? -1 : 1;
-            } else {
-                cmp = a < b ? -1 : a > b ? 1 : 0;
-            }
-        }
-        return asc ? cmp : -cmp;
-    }
+    // Shared with dataUtils.ts, so the viewer sorts exactly as the tested code does.
+${STATA_SORT_SCRIPT}
 
     function ensureSearchCache() {
         if (rowSearchCache !== null) return rowSearchCache;
@@ -463,7 +421,7 @@ tbody tr.spacer-row td {
             indices.sort(function(ia, ib) {
                 const va = rows[ia][col] || '';
                 const vb = rows[ib][col] || '';
-                const c = compareStata(va, vb, asc);
+                const c = compareStataValues(va, vb, asc);
                 return c !== 0 ? c : ia - ib;
             });
         }
@@ -613,7 +571,7 @@ tbody tr.spacer-row td {
                 if (numericCols[ci]) td.className = 'num';
 
                 const trimmed = rawVal.trim();
-                if (trimmed === '.' || EXT_MISSING_RE.test(trimmed)) {
+                if (trimmed === '.' || EXTENDED_MISSING_RE.test(trimmed)) {
                     const span = document.createElement('span');
                     span.className = 'missing';
                     span.textContent = trimmed;
