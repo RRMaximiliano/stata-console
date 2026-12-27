@@ -135,6 +135,8 @@ export class StataTerminal implements vscode.Pseudoterminal {
     private savedLine = '';
     private isOpen = false;
     private closed = false;
+    /** The last input chunk ended in CR, so a leading LF in the next one is part of it. */
+    private endedWithCR = false;
     private promptShown = false;
     private pendingRuns: PendingRun[] = [];
     private partialTimer: ReturnType<typeof setTimeout> | null = null;
@@ -263,6 +265,9 @@ export class StataTerminal implements vscode.Pseudoterminal {
 
     handleInput(data: string): void {
         if (this.closed) { return; }
+        // A CRLF split across two chunks is one Enter.
+        if (this.endedWithCR && data.startsWith('\n')) { data = data.slice(1); }
+        this.endedWithCR = data.endsWith('\r');
         const events = parseInput(data);
         events.forEach((event, i) => this.handleEvent(event, i < events.length - 1));
     }
@@ -452,11 +457,11 @@ export class StataTerminal implements vscode.Pseudoterminal {
     /** Submit commands to the backend, tracking busy state until `done`. */
     private submit(commands: string[], batch: Batch): number {
         const wasIdle = this.batches.size === 0;
-        if (this.wantedLinesize !== undefined && this.wantedLinesize !== this.appliedLinesize) {
-            const set = `quietly set linesize ${this.wantedLinesize}`;
+        const linesize = this.wantedLinesize !== this.appliedLinesize ? this.wantedLinesize : undefined;
+        if (linesize !== undefined) {
+            const set = `quietly set linesize ${linesize}`;
             commands = [set, ...commands];
             batch = { ...batch, echoes: [{ cmd: set, lines: 1 }, ...batch.echoes] };
-            this.appliedLinesize = this.wantedLinesize;
         }
         this.beginOutput();
         let id: number;
@@ -473,6 +478,7 @@ export class StataTerminal implements vscode.Pseudoterminal {
             this.cleanupFiles(batch.files);
             return -1;
         }
+        if (linesize !== undefined) { this.appliedLinesize = linesize; }
         for (const echo of batch.echoes) {
             this.processor.expectEcho(id, echo.cmd, echo.lines);
         }
