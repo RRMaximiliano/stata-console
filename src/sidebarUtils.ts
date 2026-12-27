@@ -38,7 +38,6 @@ export interface TsvParseOptions {
 }
 
 const NUMERIC_TYPES_RE = /^(?:byte|int|long|float|double)$/i;
-const STRING_TYPES_RE = /^str(?:\d+|L)$/i;
 // Stata date/time display formats: %tc, %tC, %td, %-td, %tw, %tm, %tq, %th, %ty, %tg, and legacy %d / %-d
 const DATE_FORMAT_RE = /^%-?(?:t[cCdwmqhyg]|d)/;
 
@@ -103,7 +102,7 @@ export function classifyVariableKind(type: string, format: string): VariableKind
     if (DATE_FORMAT_RE.test(format.trim())) {
         return 'date';
     }
-    if (STRING_TYPES_RE.test(type.trim()) || /^str/i.test(type.trim())) {
+    if (/^str/i.test(type.trim())) {
         return 'string';
     }
     if (NUMERIC_TYPES_RE.test(type.trim())) {

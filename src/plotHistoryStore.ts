@@ -87,14 +87,7 @@ export class PlotHistoryStore {
      * Reads bytes synchronously, validates completeness, deduplicates consecutive identical
      * content hashes, and writes a durable history copy BEFORE updating state or rendering.
      */
-    ingestFromGraphPanel(sourcePath: string, tempDir?: string): IngestResult {
-        if (tempDir) {
-            this.tempDir = tempDir;
-        }
-        return this.ingestInternal(sourcePath, this.tempDir);
-    }
-
-    private ingestInternal(sourcePath: string, copyDir: string): IngestResult {
+    ingest(sourcePath: string): IngestResult {
         if (!sourcePath) {
             return { status: 'invalid', index: this.currentIndex };
         }
@@ -118,8 +111,8 @@ export class PlotHistoryStore {
 
         const id = ++this.plotCounter;
         let historyPath = sourcePath;
-        if (copyDir) {
-            const targetPath = path.join(copyDir, `_plot_${id}.png`);
+        if (this.tempDir) {
+            const targetPath = path.join(this.tempDir, `_plot_${id}.png`);
             try {
                 fs.writeFileSync(targetPath, buffer);
                 historyPath = targetPath;
@@ -224,9 +217,7 @@ export class PlotHistoryStore {
             return;
         }
         try {
-            if (fs.existsSync(resolvedFile)) {
-                fs.unlinkSync(resolvedFile);
-            }
+            fs.unlinkSync(resolvedFile);
         } catch {
             // Best-effort cleanup
         }

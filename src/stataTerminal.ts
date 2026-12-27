@@ -36,7 +36,6 @@ function loadColors(): Palette {
         prompt: hexToAnsi(cfg.get<string>('prompt', '#4E9A6A')),
         cmd:    hexToAnsi(cfg.get<string>('command', '#569CD6')),
         err:    hexToAnsi(cfg.get<string>('error', '#CC3E44')),
-        errBg:  hexToAnsi(cfg.get<string>('error', '#CC3E44')),
         table:  hexToAnsi(cfg.get<string>('tableSeparator', '#B4B4B4')),
         dim:    hexToAnsi(cfg.get<string>('dim', '#787878')),
         bold:   '\x1b[1m',

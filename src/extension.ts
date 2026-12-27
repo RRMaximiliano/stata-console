@@ -14,6 +14,7 @@ import { StataLinkProvider } from './linkProvider';
 import { StataOutlineProvider } from './outlineProvider';
 import { StataDefinitionProvider } from './definitionProvider';
 import { getStataPathDiagnostics, getBackendDiagnostics, resolveBackend, type BackendDiagnostics } from './config';
+import type { StataPathDiagnostics } from './stataPathResolver';
 import { registerSthlpViewer } from './sthlpViewer';
 
 let stataTerminal: StataTerminal | undefined;
@@ -46,8 +47,7 @@ function updateStataTerminalFocus(): void {
         !!terminal && vscode.window.activeTerminal === terminal);
 }
 
-async function formatPathDiagnostics(diagnostics = getStataPathDiagnostics(), backend?: BackendDiagnostics): Promise<string> {
-    backend ??= await getBackendDiagnostics(diagnostics.selectedPath);
+function formatPathDiagnostics(diagnostics: StataPathDiagnostics, backend: BackendDiagnostics): string {
     const lines = [
         'Stata Path Diagnostics',
         `Platform: ${diagnostics.platform}`,
@@ -76,7 +76,7 @@ async function formatPathDiagnostics(diagnostics = getStataPathDiagnostics(), ba
 async function showPathDiagnostics(): Promise<void> {
     const diagnostics = getStataPathDiagnostics();
     const backend = await getBackendDiagnostics(diagnostics.selectedPath);
-    const report = await formatPathDiagnostics(diagnostics, backend);
+    const report = formatPathDiagnostics(diagnostics, backend);
     outputChannel.clear();
     outputChannel.appendLine(report);
     outputChannel.show(true);
@@ -257,7 +257,6 @@ async function createConsole(startDir?: string): Promise<StataTerminal | undefin
 
     session.onDidChangeBusy((busy) => {
         if (busy) {
-            busyStatusItem.text = '$(sync~spin) Running...';
             busyStatusItem.show();
         } else {
             busyStatusItem.hide();
@@ -569,7 +568,6 @@ export function deactivate() {
     variablesPanel?.dispose();
     storedResultsPanel?.dispose();
     plotsListPanel?.dispose();
-    busyStatusItem?.hide();
     stataTerminal?.dispose();
     terminal?.dispose();
 }

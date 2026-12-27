@@ -471,8 +471,7 @@ function renderHelpAnchorTag(
         return `<a class="smcl-link ${extraClass}" href="#${escapeHtml(parsed.anchor)}" data-anchor="${escapeHtml(parsed.anchor)}">${displayHtml}</a>`;
     }
     const targetAttr = parsed.anchor ? `${parsed.topic}##${parsed.anchor}` : parsed.topic;
-    const href = `#`;
-    return `<a class="smcl-link ${extraClass}" href="${href}" data-help="${escapeHtml(targetAttr)}" title="${escapeHtml(titlePrefix + parsed.topic)}">${displayHtml}</a>`;
+    return `<a class="smcl-link ${extraClass}" href="#" data-help="${escapeHtml(targetAttr)}" title="${escapeHtml(titlePrefix + parsed.topic)}">${displayHtml}</a>`;
 }
 
 function processSmcl(text: string, state: ParseState, currentFilePath?: string): string {
@@ -693,22 +692,8 @@ function renderDirective(d: SmclDirective, state: ParseState, currentFilePath?: 
         case 'help':
         case 'helpb': {
             // `{help topic}`, `{help topic:display}`, `{help "topic with spaces":display}`
-            let topicRaw: string;
-            let displayRaw: string;
-            if (d.hasColonAfterName) {
-                const [left, right] = splitAtTopLevelColon(d.arg);
-                topicRaw = left;
-                displayRaw = right ?? left;
-            } else {
-                const [left, right] = splitAtTopLevelColon(d.arg);
-                if (right !== null) {
-                    topicRaw = left;
-                    displayRaw = right;
-                } else {
-                    topicRaw = d.arg;
-                    displayRaw = d.arg;
-                }
-            }
+            const [topicRaw, right] = splitAtTopLevelColon(d.arg);
+            const displayRaw = right ?? topicRaw;
             const cleanDisplay = stripOuterQuotes(displayRaw.trim()) || stripOuterQuotes(topicRaw.trim());
             const innerHtml = processSmcl(cleanDisplay, state, currentFilePath);
             const wrapped = name === 'helpb' ? `<strong>${innerHtml}</strong>` : innerHtml;
@@ -952,9 +937,7 @@ function splitSmclLogicalLines(text: string): string[] {
             start = i + 1;
         }
     }
-    if (start <= text.length) {
-        lines.push(text.slice(start));
-    }
+    lines.push(text.slice(start));
     return lines;
 }
 

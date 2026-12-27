@@ -17,6 +17,9 @@ export function stataQuote(fsPath: string): string {
     return '`"' + stataPathText(fsPath) + '"\'';
 }
 
+/** Width in pixels of every exported graph. */
+const GRAPH_WIDTH = 800;
+
 /** `run` would take a comma in the browse arguments as its own option list. */
 const COMMA_TOKEN = '__VSC_COMMA__';
 
@@ -48,7 +51,6 @@ export interface RewriteOptions {
     browseHelper: string;
     /** Do-file that exports the current graph without touching `_rc` (see `buildGraphExportHelper`). */
     graphHelper?: string;
-    graphWidth?: number;
 }
 
 export interface RewriteResult {
@@ -68,7 +70,6 @@ export function rewriteCode(code: string, o: RewriteOptions): RewriteResult {
     const lines = code.split(/\r\n|\r|\n/);
     const out: string[] = [];
     const state: ScanState = { blockDepth: 0 };
-    const width = o.graphWidth ?? 800;
     let continued = false;
     let inGraph = false;
     let graphSkipped = false;
@@ -142,8 +143,8 @@ export function rewriteCode(code: string, o: RewriteOptions): RewriteResult {
                     graphCount++;
                     const file = `${o.dir}/_cap_${o.runId}_${graphCount}.png`;
                     out.push(o.graphHelper
-                        ? `quietly run ${stataQuote(o.graphHelper)} ${stataQuote(file)} ${graphCaptured ? 1 : 0} ${width}`
-                        : `capture quietly graph export ${stataQuote(file)}, as(png) width(${width}) replace`);
+                        ? `quietly run ${stataQuote(o.graphHelper)} ${stataQuote(file)} ${graphCaptured ? 1 : 0} ${GRAPH_WIDTH}`
+                        : `capture quietly graph export ${stataQuote(file)}, as(png) width(${GRAPH_WIDTH}) replace`);
                 }
             }
         }
@@ -273,7 +274,7 @@ export interface PostPaths {
  * current graph. It leaves the user's state untouched: data, sort order,
  * `_rc`, r(), e(), and c(filename).
  */
-export function buildPostDoFile(p: PostPaths, graphWidth = 800): string {
+export function buildPostDoFile(p: PostPaths): string {
     // Every value goes through `macval` inside a compound quote so labels with
     // quotes, backticks, `$`, tabs, or line breaks cannot break `file write`.
     const field = (name: string) => '(`"`macval(' + name + ")'\"')";
@@ -344,7 +345,7 @@ export function buildPostDoFile(p: PostPaths, graphWidth = 800): string {
         `        file close _vsc_gh`,
         `    }`,
         `    if \`"\`_vsc_prev'"' != \`"\`_vsc_sig'"' {`,
-        `        quietly graph export ${stataQuote(p.graph)}, as(png) width(${graphWidth}) replace`,
+        `        quietly graph export ${stataQuote(p.graph)}, as(png) width(${GRAPH_WIDTH}) replace`,
         `        file open _vsc_gh using ${stataQuote(p.graphSig)}, write replace`,
         `        file write _vsc_gh \`"\`_vsc_sig'"' _n`,
         `        file close _vsc_gh`,

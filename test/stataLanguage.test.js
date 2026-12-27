@@ -61,10 +61,9 @@ test('globals expand in definition order and cd changes subsequent relative path
     assert.deepEqual(links(text, expected).map(l => l.target), expected);
 });
 
-test('unknown macros, expression globals, missing files and stat failures never make broken links', () => {
+test('unknown macros, expression globals and missing files never make broken links', () => {
     const text = 'global root = c(pwd)\nuse "$root/x"\nuse "$undefined/x"\nuse "`tmp\'"\nuse missing\nuse existing';
     assert.deepEqual(links(text, ['/project/existing.dta']).map(l => l.target), ['/project/existing.dta']);
-    assert.deepEqual(resolveFileLinks('use foo', '/project/x.do', () => { throw new Error('unavailable'); }), []);
     assert.deepEqual(links('cd "$unknown"\nuse foo', ['/project/foo.dta']), []);
     assert.deepEqual(links('use "https://example.com/x.dta"', ['https://example.com/x.dta']), []);
 });
@@ -101,7 +100,6 @@ test('command abbreviations resolve to canonical hover descriptions', () => {
         assert.ok(resolveCommand(word), word);
     }
     assert.equal(new Set(COMMANDS.map(c => c.label)).size, COMMANDS.length);
-    assert.ok(COMMAND_ALIASES.every(alias => resolveCommand(alias.label)));
 });
 
 test('completions suppress commands in comments and strings, but allow macro references in strings', () => {

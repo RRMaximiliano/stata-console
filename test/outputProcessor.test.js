@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 const { OutputProcessor } = require('../out/outputProcessor.js');
 
-const palette = { prompt: '<P>', cmd: '<C>', err: '<E>', errBg: '<E>', table: '<T>', dim: '<D>', bold: '<B>', reset: '</>' };
+const palette = { prompt: '<P>', cmd: '<C>', err: '<E>', table: '<T>', dim: '<D>', bold: '<B>', reset: '</>' };
 const TMP = '/tmp/stata-vsc-abc123';
 
 function create() {

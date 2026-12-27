@@ -167,12 +167,8 @@ export async function discoverPython(
             error: `Configured Python could not run Python 3.8+${platform === 'win32' ? ' (64-bit required for Windows Stata)' : ''}: ${configuredPath}. Set stata.pythonPath to the Python executable, without arguments.`,
         };
     }
-    let active: string | undefined;
-    try {
-        active = await activeEnvironment();
-    } catch {
-        // The Python extension is optional; discovery can continue on PATH.
-    }
+    // activePythonPath never throws: without the Python extension it returns undefined.
+    const active = await activeEnvironment();
     const pathCandidates = platform === 'win32' ? ['py', 'python3', 'python'] : ['python3', 'python'];
     const candidates = [active, ...pathCandidates].filter((item): item is string => !!item);
     for (const candidate of new Set(candidates)) {
@@ -238,8 +234,8 @@ export async function resolveBackend(): Promise<BackendResolution> {
     const configuredDir = config.get<string>('installDir', '').trim();
     const stataPath = userPath ? resolveConfiguredPath(userPath, edition, env)
         : backend === 'pystata' && configuredDir ? resolveConfiguredPath(expandUserPath(configuredDir, env.homeDir), edition, env)
-        : backend === 'pystata' ? findPyStataCapable(edition, env) ?? resolveStataPath('', edition, env)
-        : resolveStataPath('', edition, env);
+        : backend === 'pystata' ? findPyStataCapable(edition, env) ?? resolveStataPath(edition, env)
+        : resolveStataPath(edition, env);
     if (userPath && !stataPath) {
         return { error: `Configured Stata path is not a valid executable: ${userPath}. Correct stata.stataPath or leave it empty for auto-detection.` };
     }
