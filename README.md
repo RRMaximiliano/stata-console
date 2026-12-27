@@ -111,7 +111,7 @@ These editors use [Open VSX](https://open-vsx.org/extension/rrmaximiliano/stata-
 **From a `.vsix` file:**
 Download the latest `.vsix` from [GitHub Releases](https://github.com/RRMaximiliano/stata-console/releases), then run (or use **Install from VSIX…** in the Extensions panel's `⋯` menu):
 ```
-code --install-extension stata-console-0.4.0.vsix
+code --install-extension stata-console-0.4.1.vsix
 ```
 
 **Examples:** the [`examples/`](examples) folder has do-files that exercise each feature (data, regressions, graphs, programming, errors, outline) using Stata's built-in datasets.

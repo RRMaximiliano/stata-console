@@ -1,8 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - Published to Open VSX as well, so the extension can be installed from Positron, Cursor, and VSCodium.
+
+### Console
+- Closing the console now asks an idle Stata to exit, so it can clean up after itself, and stops it if it is still running after 2 seconds. A Stata that is still running a command is stopped at once, as before.
+- Fixed: when the PyStata backend refused a batch, the console stayed busy and never showed the prompt again.
+- Fixed: `Run Current File` could run edits typed while the console was starting instead of the text it had just saved.
+- Fixed: after a resize, Stata kept its old line width if the next batch was refused.
+- Fixed: an Enter split across two input chunks ran an extra empty line.
+- Fixed: a session folder that could not be deleted when the console closed stayed for 24 hours. It is now removed at the next startup after that VS Code window closes.
+
+### Panels
+- Plots: a graph that Stata was still writing when the console found it is no longer dropped. If the current plot's image file goes missing, the panel says so and keeps the other plots instead of showing "No plots".
+- Data Viewer: the filter matches an observation number only when the query equals it, so typing `5` no longer keeps observations 15, 50, and 105.
+- The Data Viewer and Plots panels no longer render their content twice when they open.
+- Help preview: a stray `{` in a help file no longer breaks the rest of the page, so code examples in Mata help files now appear. Links inside `{opt}` resolve relative to the help file, and on Linux the preview no longer confuses files whose paths differ only in case.
+
+### Editor
+- Variable-name completion uses the Variables panel's list, so it no longer offers a name cut off in a partly written file.
+- `Diagnose Stata Path Detection` reports the Stata the console will start, which could differ before, and shows its help text only when no Stata is found.
+- `Show Plot` and `Insert Variable Name` no longer appear in the Command Palette, where they did nothing.
+- The package no longer includes two unused icons or the README screenshot.
 
 ## 0.4.0
 
