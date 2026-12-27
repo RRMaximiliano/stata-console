@@ -66,12 +66,13 @@ export function cleanupStaleSessions(
     return removed;
 }
 
-export function removeSessionDir(dir: string): void {
-    // Drop the lock first: if removal fails (Windows keeps files open briefly
-    // after the process is killed), a later cleanup treats the leftover as a
-    // lockless directory and removes it once it is 24 hours old.
-    try { fs.unlinkSync(path.join(dir, LOCK_FILE)); } catch { /* ignore */ }
+export function removeSessionDir(dir: string, pid = process.pid): void {
     try {
         fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-    } catch { /* ignore */ }
+    } catch {
+        // Windows keeps files open briefly after the process is killed. Mark the
+        // leftover as this process's (removal may have taken the lock with it),
+        // so the first cleanup after this process exits removes it.
+        try { fs.writeFileSync(path.join(dir, LOCK_FILE), String(pid), 'utf-8'); } catch { /* ignore */ }
+    }
 }
