@@ -43,7 +43,7 @@ const SESSION = [
     '       price |         74    6165.257',
     '',
     '. run `"' + TMP + '/_post.do"\'',
-    '. capture quietly graph export `"' + TMP + '/_cap_1_1.png"\', as(png) width(800) replace',
+    '. quietly run `"' + TMP + '/_graph_export.do"\' `"' + TMP + '/_cap_1_1.png"\' 0 800',
     '. regress price nosuch',
     'variable nosuch not found',
     'r(111);',
