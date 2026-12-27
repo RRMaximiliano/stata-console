@@ -6,7 +6,7 @@ const path = require('node:path');
 
 require('./helpers/fakeVscode.js').install();
 const { BaseBackend } = require('../out/backend.js');
-const { StataTerminal } = require('../out/stataTerminal.js');
+const { StataTerminal, linesizeFor } = require('../out/stataTerminal.js');
 
 class FakeBackend extends BaseBackend {
     kind = 'console';
@@ -341,4 +341,25 @@ test('a capture PNG still being written is picked up once complete, not dropped'
     fs.utimesSync(file, old, old);
     term.sweepGraphs(false);
     assert.deepEqual(state.graphs, ['_cap_1_1.png']);
+});
+
+test('a CRLF split across two input chunks is one Enter', () => {
+    const run = (chunks) => {
+        const { backend, term, plain } = setup();
+        const start = plain().length;
+        for (const chunk of chunks) { type(term, chunk); }
+        done(backend, 1);
+        return { batches: backend.batches.length, text: plain().slice(start) };
+    };
+    assert.deepEqual(run(['display 1\r', '\n']), run(['display 1\r\n']));
+});
+
+test('the console width is sent again when the batch carrying it is refused', () => {
+    const { backend, term } = setup();
+    term.setDimensions({ columns: 120, rows: 30 });
+    backend.execute = () => { throw new Error('refused'); };
+    type(term, 'display 1\r');
+    delete backend.execute;
+    type(term, 'display 2\r');
+    assert.equal(backend.batches.at(-1)[0], `quietly set linesize ${linesizeFor(120)}`);
 });
