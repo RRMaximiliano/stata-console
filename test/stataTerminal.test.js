@@ -58,7 +58,6 @@ test('banner shows the real shortcut for running a line', () => {
     const { term, plain } = setup();
     assert.ok(plain().includes('Shift+Enter'));
     assert.ok(plain().includes(process.platform === 'darwin' ? '\u2318\u21A9' : 'Ctrl+Enter'));
-    term.dispose();
 });
 
 test('a typed line runs once, followed by the silent post-run export', () => {
@@ -73,7 +72,6 @@ test('a typed line runs once, followed by the silent post-run export', () => {
     assert.deepEqual(state.busy, [true, false]);
     assert.equal(state.vars, 1);
     assert.equal(state.results, 1);
-    term.dispose();
 });
 
 test('typing a brace block shows continuation prompts and runs it as one do-file', () => {
@@ -90,7 +88,6 @@ test('typing a brace block shows continuation prompts and runs it as one do-file
     assert.equal(fs.readFileSync(m[1], 'utf-8'), 'forvalues i = 1/3 {\n  display `i\'\n}\n');
     done(backend, 1);
     assert.ok(!fs.existsSync(m[1]), 'temp do-file is removed after the batch');
-    term.dispose();
 });
 
 test('no raw lone brace line is ever sent to the backend', () => {
@@ -101,7 +98,6 @@ test('no raw lone brace line is ever sent to the backend', () => {
     for (const batch of backend.batches) {
         for (const cmd of batch) { assert.notEqual(cmd.trim(), '{'); assert.notEqual(cmd.trim(), 'if 1 {'); }
     }
-    term.dispose();
 });
 
 test('pasting several lines at once runs each complete statement in order', () => {
@@ -111,7 +107,6 @@ test('pasting several lines at once runs each complete statement in order', () =
     assert.equal(backend.batches[0][0], 'display 1');
     assert.match(backend.batches[1][0], /^do /);
     assert.equal(backend.batches[2][0], 'display 2');
-    term.dispose();
 });
 
 test('both DEL and BS erase, and arrow keys edit mid-line', () => {
@@ -137,7 +132,6 @@ test('Home/End/Ctrl+A/E move the cursor', () => {
     type(term, '\x05');
     type(term, ', detail\r');
     assert.equal(backend.batches[0][0], 'summarize price, detail');
-    term.dispose();
 });
 
 test('Enter while busy queues the command; the prompt returns only after everything finished', () => {
@@ -152,7 +146,6 @@ test('Enter while busy queues the command; the prompt returns only after everyth
     done(backend, 2);
     assert.deepEqual(state.busy, [true, false]);
     assert.ok(plain().endsWith('. '));
-    term.dispose();
 });
 
 test('Run commands issued while busy queue behind the running one', () => {
@@ -170,7 +163,6 @@ test('Run commands issued while busy queue behind the running one', () => {
     assert.equal(state.errors[1].target.uri, 'b');
     done(backend, 2);
     assert.deepEqual(state.busy, [true, false]);
-    term.dispose();
 });
 
 test('code sent before the terminal opens is kept in order (nothing is overwritten)', () => {
@@ -183,7 +175,6 @@ test('code sent before the terminal opens is kept in order (nothing is overwritt
     assert.equal(backend.batches.length, 3);
     const files = backend.batches.map((b) => b.find((c) => c.startsWith('do ')).match(/`"(.*)"'/)[1]);
     assert.deepEqual(files.map((f) => fs.readFileSync(f, 'utf-8').trim()), ['display 1', 'display 2', 'display 3']);
-    term.dispose();
 });
 
 test('a backend that completes a batch before execute returns does not leave the terminal busy', () => {
@@ -191,7 +182,6 @@ test('a backend that completes a batch before execute returns does not leave the
     backend.doneSynchronously = true;
     type(term, 'display 1\r');
     assert.equal(state.busy.at(-1) === true, false, 'busy must not stay true');
-    term.dispose();
 });
 
 test('closing the terminal mid-run clears busy and removes the temp dir', () => {
@@ -221,7 +211,6 @@ test('Stata exiting mid-run clears busy and closes the terminal', () => {
     backend.fire('exit', 0);
     assert.deepEqual(state.busy, [true, false]);
     assert.equal(state.closed, 1);
-    term.dispose();
 });
 
 test('a backend that cannot run abandons the batch instead of sticking busy', () => {
@@ -232,7 +221,6 @@ test('a backend that cannot run abandons the batch instead of sticking busy', ()
     type(term, 'display 1\r');
     assert.ok(!state.busy.includes(true) || state.busy.at(-1) === false);
     assert.ok(plain().includes('Stata process is not running'));
-    term.dispose();
 });
 
 test('Ctrl+C interrupts, abandons a half-typed block, and returns to the prompt when idle', () => {
@@ -243,7 +231,6 @@ test('Ctrl+C interrupts, abandons a half-typed block, and returns to the prompt 
     assert.ok(plain().includes('^C'));
     type(term, 'display 1\r');
     assert.equal(backend.batches[0][0], 'display 1', 'the abandoned block does not swallow the next command');
-    term.dispose();
 });
 
 test('#delimit typed interactively is rejected without sending anything', () => {
@@ -251,7 +238,6 @@ test('#delimit typed interactively is rejected without sending anything', () => 
     type(term, '#delimit ;\r');
     assert.equal(backend.batches.length, 0);
     assert.ok(plain().includes('#delimit can only be used in do-files'));
-    term.dispose();
 });
 
 test('browse typed interactively exports a bounded CSV and reports the total', () => {
@@ -266,7 +252,6 @@ test('browse typed interactively exports a bounded CSV and reports the total', (
     assert.equal(state.browses.length, 1);
     assert.equal(state.browses[0].totalObs, 123456);
     assert.ok(state.browses[0].csvPath.endsWith('_browse_i1.csv'));
-    term.dispose();
 });
 
 test('browse with no data reports empty; a failed browse reports nothing', () => {
@@ -278,7 +263,6 @@ test('browse with no data reports empty; a failed browse reports nothing', () =>
     type(term, 'browse nosuchvar\r');
     done(backend, 2);
     assert.equal(state.browses.length, 1);
-    term.dispose();
 });
 
 test('plots from a run: inline captures in order, then the fallback unless it repeats the last capture', () => {
@@ -291,7 +275,6 @@ test('plots from a run: inline captures in order, then the fallback unless it re
     fs.writeFileSync(path.join(term.tempDir, '_graph.png'), png); // same as the last capture
     done(backend, 1);
     assert.deepEqual(state.graphs, ['_cap_1_1.png', '_cap_1_2.png']);
-    term.dispose();
 });
 
 test('a fallback graph from a nested do-file is shown once, not again by later runs', () => {
@@ -313,7 +296,6 @@ test('a fallback graph from a nested do-file is shown once, not again by later r
     type(term, 'histogram x\r');
     done(backend, 4);
     assert.deepEqual(state.graphs, ['_graph.png', '_graph.png']);
-    term.dispose();
 });
 
 test('CRLF user code is normalized in the temp do-file', () => {
@@ -321,7 +303,6 @@ test('CRLF user code is normalized in the temp do-file', () => {
     term.sendCode('display 1\r\ndisplay 2\r\n');
     const file = backend.batches[0].find((c) => c.startsWith('do ')).match(/`"(.*)"'/)[1];
     assert.ok(!fs.readFileSync(file, 'utf-8').includes('\r'));
-    term.dispose();
 });
 
 test('the working directory change is quiet and uses a forward-slash path', () => {
@@ -330,5 +311,4 @@ test('the working directory change is quiet and uses a forward-slash path', () =
     assert.equal(backend.batches[0][0], 'quietly cd `"C:/Users/me/proj"\'');
     backend.fire('output', '. quietly cd `"C:/Users/me/proj"\'\n');
     assert.ok(!plain().includes('quietly cd'));
-    term.dispose();
 });

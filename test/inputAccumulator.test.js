@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { InputAccumulator } = require('../out/inputAccumulator.js');
-const { scanLine, countBraces } = require('../out/stataLexer.js');
+const { scanLine, countBraces, startsEndBlock } = require('../out/stataLexer.js');
 
 function feed(lines) {
     const acc = new InputAccumulator();
@@ -10,7 +10,6 @@ function feed(lines) {
 }
 
 test('program dir/list abbreviations do not wait for end; abbreviated prefixes before mata do', () => {
-    const { startsEndBlock } = require('../out/stataLexer.js');
     for (const c of ['pr di', 'program di', 'program l', 'pr li _all', 'program list foo', 'program drop foo']) {
         assert.equal(startsEndBlock(c), false, c);
     }

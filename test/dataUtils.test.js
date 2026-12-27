@@ -106,9 +106,9 @@ test('prepareCsvTable parses real Stata sysuse auto export delimited output when
     const path = require('node:path');
     const { spawnSync } = require('node:child_process');
 
-    const stataBin = '/usr/local/bin/stata-mp';
+    const stataBin = process.env.STATA_BIN || '/usr/local/bin/stata-mp';
     if (!fs.existsSync(stataBin)) {
-        t.skip('Local stata-mp binary not present');
+        t.skip('No Stata console binary (set STATA_BIN)');
         return;
     }
 
