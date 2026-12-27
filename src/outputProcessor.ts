@@ -30,7 +30,6 @@ export interface OutputProcessorOptions {
     spaceCommands?: boolean;
 }
 
-const ANSI_ESCAPE_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 const ERROR_CODE_RE = /^r\(\d+\);/;
 const ERROR_PREAMBLE_RE = /^(invalid |unrecognized |unknown |command .* is unrecognized|variable .* not found|no variables defined|option .* not allowed|type mismatch|last estimates not found|no observations|not possible|too few|too many|may not|does not|cannot )/;
 // Commands the extension generates quote their file argument with a compound quote.
@@ -277,10 +276,5 @@ export class OutputProcessor {
         }
         this.inEcho = false;
         return null;
-    }
-
-    /** Strip color codes (for tests and message extraction). */
-    static plain(text: string): string {
-        return text.replace(ANSI_ESCAPE_RE, '');
     }
 }

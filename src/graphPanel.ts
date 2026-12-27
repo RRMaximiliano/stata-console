@@ -13,10 +13,9 @@ type GraphWebviewPayload =
         total: number;
         hasPrev: boolean;
         hasNext: boolean;
-        plotId: number;
     };
 
-const ALLOWED_ACTIONS = new Set(['ready', 'prev', 'next', 'save', 'delete', 'clear']);
+const ALLOWED_ACTIONS = new Set(['ready', 'prev', 'next', 'save', 'delete']);
 
 function isValidGraphMessage(msg: unknown): msg is { type: string } {
     return (
@@ -208,9 +207,6 @@ export class GraphPanel {
                 case 'delete':
                     this.deleteCurrent();
                     break;
-                case 'clear':
-                    this.clearAll();
-                    break;
             }
         });
 
@@ -246,7 +242,6 @@ export class GraphPanel {
             total: plots.length,
             hasPrev: currentIndex > 0,
             hasNext: currentIndex < plots.length - 1,
-            plotId: current.id,
         };
     }
 

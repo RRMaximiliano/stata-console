@@ -8,7 +8,6 @@ const {
     buildPostDoFile,
     isGraphCommand,
     rewriteCode,
-    sanitizeField,
     stataPathText,
     stataQuote,
 } = require('../out/stataCode.js');
@@ -46,10 +45,6 @@ test('paths are converted to forward slashes and quoted for Stata', () => {
 
 test('$ and backticks in paths are escaped so Stata does not expand them', () => {
     assert.equal(stataQuote('C:\\Users\\$name\\a`b'), '`"C:/Users/\\$name/a\\`b"\'');
-});
-
-test('sanitizeField flattens tabs and line breaks', () => {
-    assert.equal(sanitizeField('a\tb\r\nc\nd'), 'a b c d');
 });
 
 test('graph commands are recognized, including prefixes; non-plots are excluded', () => {

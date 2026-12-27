@@ -76,7 +76,6 @@ test('home, end, kill-to-end, kill-line and kill-word', () => {
     assert.equal(ed.text, 'one tw');
     ed.killLine();
     assert.equal(ed.text, '');
-    assert.ok(ed.isEmpty);
 });
 
 test('cursor movement is clamped at both ends', () => {

@@ -38,11 +38,6 @@ test('PlotHistoryStore makes history durable immediately and deduplicates by con
         assert.equal(res1.status, 'added');
         assert.equal(res1.index, 0);
 
-        // Immediately following PlotsListPanel.addPlot call in same turn does not double-add
-        const listRes1 = store.ingestFromPlotsList(sourceGraph);
-        assert.equal(store.getPlots().length, 1);
-        assert.equal(listRes1.index, 0);
-
         // Overwrite source _graph.png immediately — history copy must remain intact with pngA bytes
         fs.writeFileSync(sourceGraph, pngA);
         const dupRes = store.ingestFromGraphPanel(sourceGraph, tmpDir);

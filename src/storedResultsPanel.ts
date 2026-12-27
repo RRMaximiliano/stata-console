@@ -6,7 +6,6 @@ type TreeNode = ResultSection | ResultEntry;
 
 class ResultSection {
     constructor(
-        public readonly id: string,
         public readonly label: string,
         public readonly icon: string,
         public readonly children: ResultEntry[],
@@ -88,7 +87,7 @@ export class StoredResultsPanel implements vscode.TreeDataProvider<TreeNode> {
         const isUnterminated = raw.length > 0 && !raw.endsWith('\n') && !raw.endsWith('\r');
         const groups = parseResultsTsv(raw, { dropUnterminatedLastLine: isUnterminated });
         this.sections = groups.map(
-            (g) => new ResultSection(g.id, g.label, g.icon, g.items.map((item) => new ResultEntry(item))),
+            (g) => new ResultSection(g.label, g.icon, g.items.map((item) => new ResultEntry(item))),
         );
         this._onDidChangeTreeData.fire();
 
@@ -114,7 +113,6 @@ export class StoredResultsPanel implements vscode.TreeDataProvider<TreeNode> {
                 vscode.TreeItemCollapsibleState.Expanded,
             );
             item.iconPath = new vscode.ThemeIcon(element.icon);
-            item.contextValue = 'section';
             return item;
         }
 
@@ -125,7 +123,6 @@ export class StoredResultsPanel implements vscode.TreeDataProvider<TreeNode> {
         treeItem.iconPath = entry.isScalar
             ? new vscode.ThemeIcon('symbol-number')
             : new vscode.ThemeIcon('symbol-text');
-        treeItem.contextValue = entry.isScalar ? 'stataStoredScalar' : 'stataStoredMacro';
         treeItem.command = {
             command: COPY_RESULT_CMD,
             title: 'Copy Value',

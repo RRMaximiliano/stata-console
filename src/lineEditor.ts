@@ -129,10 +129,6 @@ export class LineEditor {
         return this.chars.join('');
     }
 
-    get isEmpty(): boolean {
-        return this.chars.length === 0;
-    }
-
     clear(): void {
         this.chars = [];
         this.pos = 0;

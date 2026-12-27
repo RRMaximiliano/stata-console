@@ -17,11 +17,6 @@ export function stataQuote(fsPath: string): string {
     return '`"' + stataPathText(fsPath) + '"\'';
 }
 
-/** Collapse tabs and line breaks so a value fits on one TSV row. */
-export function sanitizeField(value: string): string {
-    return value.replace(/[\t\r\n]+/g, ' ');
-}
-
 /** `run` would take a comma in the browse arguments as its own option list. */
 const COMMA_TOKEN = '__VSC_COMMA__';
 
