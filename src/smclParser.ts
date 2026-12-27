@@ -161,7 +161,6 @@ export function parseDirective(text: string, pos: number): SmclDirective | null 
         return { name: '*', arg: '', hasColonAfterName: false, fullLength };
     }
 
-    // Skip leading whitespace before directive name
     let idx = 0;
     while (idx < inner.length && (inner[idx] === ' ' || inner[idx] === '\t' || inner[idx] === '\n')) {
         idx++;
@@ -261,7 +260,6 @@ export function parseHelpTarget(rawTarget: string): ParsedHelpTarget | null {
         }
     }
 
-    // Strip any trailing option parens in anchor like `level()` -> keep `level()` as anchor ID, validate topic
     if (topicPart === '') {
         return anchor ? { topic: '', anchor } : null;
     }
@@ -430,7 +428,6 @@ export function resolveBrowseTarget(
         return { kind: 'blocked' };
     }
 
-    // Normalize separators for the target path implementation
     const isWinStyle = WIN_DRIVE_RE.test(cleaned) || (currentFilePath ? WIN_DRIVE_RE.test(currentFilePath) : false);
     const normalizedRel = isWinStyle ? cleaned.replace(/\//g, '\\') : cleaned.replace(/\\/g, '/');
 
