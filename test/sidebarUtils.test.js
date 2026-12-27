@@ -7,6 +7,7 @@ const {
     formatStoredResultValue,
     parseResultsTsv,
     parseVarsTsv,
+    TsvFileLoader,
 } = require('../out/sidebarUtils.js');
 
 test('parseVarsTsv parses CRLF/LF variables and tolerates truncated mid-write last lines', () => {
@@ -130,4 +131,29 @@ test('completion variable names skip a half-written last line and catch up on re
 
     panel.refreshFromFile('');
     assert.deepEqual(panel.variableNames, []);
+});
+
+test('TsvFileLoader clears on a missing file, keeps the view on a read error, and retries a half-written file', async (t) => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stata-tsv-loader-'));
+    const loads = [];
+    const loader = new TsvFileLoader((content, options) => ({ content, options }), 'EMPTY', (value) => loads.push(value));
+    t.after(() => { loader.dispose(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+    loader.load('');
+    loader.load(path.join(dir, 'missing.tsv'));
+    assert.deepEqual(loads.splice(0), ['EMPTY', 'EMPTY']);
+
+    loader.load(dir); // a directory: exists, but reading it fails
+    assert.deepEqual(loads.splice(0), [undefined]);
+
+    const file = path.join(dir, 'x.tsv');
+    fs.writeFileSync(file, 'a\nb');
+    loader.load(file);
+    assert.deepEqual(loads.splice(0), [{ content: 'a\nb', options: { dropUnterminatedLastLine: true } }]);
+    fs.writeFileSync(file, 'a\nb\n');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.deepEqual(loads.splice(0), [{ content: 'a\nb\n', options: { dropUnterminatedLastLine: false } }]);
 });
