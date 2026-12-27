@@ -168,3 +168,13 @@ test('diagnostics report the Stata the console starts, not an older one on PATH'
     assert.equal((await invalid.config.getBackendDiagnostics()).stataPath, undefined);
     assert.match((await invalid.config.resolveBackend()).error, /Configured Stata path/);
 });
+
+test('on Windows the console backend reports no Stata, since it cannot start one', async () => {
+    const stata18 = 'C:\\Program Files\\Stata18\\StataSE-64.exe';
+    const { config } = loadConfig({
+        settings: { backend: 'console' }, pythonResult: python,
+        onPath: { 'StataSE-64.exe': stata18 }, files: [stata18],
+    });
+    assert.equal((await config.getBackendDiagnostics()).stataPath, undefined);
+    assert.match((await config.resolveBackend()).error, /unavailable on Windows/);
+});

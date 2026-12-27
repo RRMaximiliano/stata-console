@@ -48,6 +48,7 @@ function loadHighlight(): HighlightPalette | undefined {
     return kind === 1 || kind === 4 ? LIGHT_HIGHLIGHT : DARK_HIGHLIGHT;
 }
 
+const SPLIT_CRLF_MS = 50;
 const sha1 = (bytes: Buffer) => crypto.createHash('sha1').update(bytes).digest('hex');
 
 /** Stata's line width for a terminal this wide (Stata accepts 40-255; tables need 80). */
@@ -135,8 +136,8 @@ export class StataTerminal implements vscode.Pseudoterminal {
     private savedLine = '';
     private isOpen = false;
     private closed = false;
-    /** The last input chunk ended in CR, so a leading LF in the next one is part of it. */
-    private endedWithCR = false;
+    /** When the last input chunk ended in CR (0 if it did not). */
+    private crAt = 0;
     private promptShown = false;
     private pendingRuns: PendingRun[] = [];
     private partialTimer: ReturnType<typeof setTimeout> | null = null;
@@ -265,9 +266,9 @@ export class StataTerminal implements vscode.Pseudoterminal {
 
     handleInput(data: string): void {
         if (this.closed) { return; }
-        // A CRLF split across two chunks is one Enter.
-        if (this.endedWithCR && data.startsWith('\n')) { data = data.slice(1); }
-        this.endedWithCR = data.endsWith('\r');
+        // A CRLF split across two chunks that arrive together is one Enter.
+        if (data.startsWith('\n') && Date.now() - this.crAt < SPLIT_CRLF_MS) { data = data.slice(1); }
+        this.crAt = data.endsWith('\r') ? Date.now() : 0;
         const events = parseInput(data);
         events.forEach((event, i) => this.handleEvent(event, i < events.length - 1));
     }
@@ -665,7 +666,12 @@ export class StataTerminal implements vscode.Pseudoterminal {
                 break;
             }
             let bytes: Buffer;
-            try { bytes = fs.readFileSync(file); } catch { continue; }
+            try {
+                bytes = fs.readFileSync(file);
+            } catch {
+                unsettled = true; // locked for a moment: retry, keeping the order
+                break;
+            }
             // A PNG without its end chunk is still being written. Its next write
             // or the end of the batch sweeps it again.
             if (!final && !isValidPlotBuffer(bytes)) { break; }
